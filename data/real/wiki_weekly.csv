@@ -102,6 +102,7 @@ week,game_id,wiki_views,articles
 2026-11-02,kuis_kilat,5767,en:Kahoot!
 2026-11-09,kuis_kilat,4647,en:Kahoot!
 2026-11-16,kuis_kilat,4827,en:Kahoot!
+2026-11-23,kuis_kilat,4497,en:Kahoot!
 2024-12-02,fakta_hoaks,1466,en:Fact-checking|id:Hoaks
 2024-12-09,fakta_hoaks,1429,en:Fact-checking|id:Hoaks
 2024-12-16,fakta_hoaks,1227,en:Fact-checking|id:Hoaks
@@ -205,6 +206,7 @@ week,game_id,wiki_views,articles
 2026-11-02,fakta_hoaks,897,en:Fact-checking|id:Hoaks
 2026-11-09,fakta_hoaks,907,en:Fact-checking|id:Hoaks
 2026-11-16,fakta_hoaks,617,en:Fact-checking|id:Hoaks
+2026-11-23,fakta_hoaks,555,en:Fact-checking|id:Hoaks
 2024-12-02,satu_frekuensi,9464,en:Family_Feud
 2024-12-09,satu_frekuensi,12829,en:Family_Feud
 2024-12-16,satu_frekuensi,9199,en:Family_Feud
@@ -308,6 +310,7 @@ week,game_id,wiki_views,articles
 2026-11-02,satu_frekuensi,8135,en:Family_Feud
 2026-11-09,satu_frekuensi,8434,en:Family_Feud
 2026-11-16,satu_frekuensi,7675,en:Family_Feud
+2026-11-23,satu_frekuensi,11376,en:Family_Feud
 2024-12-02,tebak_angka,1492,en:Wits_&_Wagers|en:Fermi_problem
 2024-12-09,tebak_angka,1573,en:Wits_&_Wagers|en:Fermi_problem
 2024-12-16,tebak_angka,1397,en:Wits_&_Wagers|en:Fermi_problem
@@ -411,6 +414,7 @@ week,game_id,wiki_views,articles
 2026-11-02,tebak_angka,2144,en:Wits_&_Wagers|en:Fermi_problem
 2026-11-09,tebak_angka,1390,en:Wits_&_Wagers|en:Fermi_problem
 2026-11-16,tebak_angka,1190,en:Wits_&_Wagers|en:Fermi_problem
+2026-11-23,tebak_angka,1121,en:Wits_&_Wagers|en:Fermi_problem
 2024-12-02,adu_receh,4536,en:Cards_Against_Humanity
 2024-12-09,adu_receh,4747,en:Cards_Against_Humanity
 2024-12-16,adu_receh,5788,en:Cards_Against_Humanity
@@ -514,6 +518,7 @@ week,game_id,wiki_views,articles
 2026-11-02,adu_receh,1730,en:Cards_Against_Humanity
 2026-11-09,adu_receh,1711,en:Cards_Against_Humanity
 2026-11-16,adu_receh,1596,en:Cards_Against_Humanity
+2026-11-23,adu_receh,2405,en:Cards_Against_Humanity
 2024-12-02,debat_kilat,2231,en:Debate|id:Debat
 2024-12-09,debat_kilat,2112,en:Debate|id:Debat
 2024-12-16,debat_kilat,2217,en:Debate|id:Debat
@@ -617,6 +622,7 @@ week,game_id,wiki_views,articles
 2026-11-02,debat_kilat,1069,en:Debate|id:Debat
 2026-11-09,debat_kilat,1018,en:Debate|id:Debat
 2026-11-16,debat_kilat,921,en:Debate|id:Debat
+2026-11-23,debat_kilat,812,en:Debate|id:Debat
 2024-12-02,survival_kuis,60775,en:Squid_Game
 2024-12-09,survival_kuis,75102,en:Squid_Game
 2024-12-16,survival_kuis,102500,en:Squid_Game
@@ -720,6 +726,7 @@ week,game_id,wiki_views,articles
 2026-11-02,survival_kuis,15945,en:Squid_Game
 2026-11-09,survival_kuis,16158,en:Squid_Game
 2026-11-16,survival_kuis,14998,en:Squid_Game
+2026-11-23,survival_kuis,14497,en:Squid_Game
 2024-12-02,tim_vs_tim,419,en:Quiz_bowl|id:Cerdas_cermat
 2024-12-09,tim_vs_tim,461,en:Quiz_bowl|id:Cerdas_cermat
 2024-12-16,tim_vs_tim,486,en:Quiz_bowl|id:Cerdas_cermat
@@ -823,6 +830,7 @@ week,game_id,wiki_views,articles
 2026-11-02,tim_vs_tim,274,en:Quiz_bowl|id:Cerdas_cermat
 2026-11-09,tim_vs_tim,343,en:Quiz_bowl|id:Cerdas_cermat
 2026-11-16,tim_vs_tim,339,en:Quiz_bowl|id:Cerdas_cermat
+2026-11-23,tim_vs_tim,221,en:Quiz_bowl|id:Cerdas_cermat
 2024-12-02,emoji_tebak,15892,en:Emoji
 2024-12-09,emoji_tebak,13713,en:Emoji
 2024-12-16,emoji_tebak,13334,en:Emoji
@@ -926,6 +934,7 @@ week,game_id,wiki_views,articles
 2026-11-02,emoji_tebak,7966,en:Emoji
 2026-11-09,emoji_tebak,7870,en:Emoji
 2026-11-16,emoji_tebak,7585,en:Emoji
+2026-11-23,emoji_tebak,8354,en:Emoji
 2024-12-02,siapa_paling,1341,en:Never_have_I_ever
 2024-12-09,siapa_paling,1704,en:Never_have_I_ever
 2024-12-16,siapa_paling,1818,en:Never_have_I_ever
@@ -1029,6 +1038,7 @@ week,game_id,wiki_views,articles
 2026-11-02,siapa_paling,514,en:Never_have_I_ever
 2026-11-09,siapa_paling,601,en:Never_have_I_ever
 2026-11-16,siapa_paling,481,en:Never_have_I_ever
+2026-11-23,siapa_paling,517,en:Never_have_I_ever
 2024-12-02,cerita_berantai,2118,en:Exquisite_corpse
 2024-12-09,cerita_berantai,1757,en:Exquisite_corpse
 2024-12-16,cerita_berantai,1788,en:Exquisite_corpse
@@ -1132,6 +1142,7 @@ week,game_id,wiki_views,articles
 2026-11-02,cerita_berantai,1860,en:Exquisite_corpse
 2026-11-09,cerita_berantai,1895,en:Exquisite_corpse
 2026-11-16,cerita_berantai,1618,en:Exquisite_corpse
+2026-11-23,cerita_berantai,1512,en:Exquisite_corpse
 2024-12-02,mitos_sains,10861,en:MythBusters|id:Mitos
 2024-12-09,mitos_sains,10661,en:MythBusters|id:Mitos
 2024-12-16,mitos_sains,11714,en:MythBusters|id:Mitos
@@ -1235,6 +1246,7 @@ week,game_id,wiki_views,articles
 2026-11-02,mitos_sains,7296,en:MythBusters|id:Mitos
 2026-11-09,mitos_sains,7005,en:MythBusters|id:Mitos
 2026-11-16,mitos_sains,5940,en:MythBusters|id:Mitos
+2026-11-23,mitos_sains,6638,en:MythBusters|id:Mitos
 2024-12-02,harga_pas,7545,en:The_Price_Is_Right
 2024-12-09,harga_pas,8513,en:The_Price_Is_Right
 2024-12-16,harga_pas,6864,en:The_Price_Is_Right
@@ -1338,6 +1350,7 @@ week,game_id,wiki_views,articles
 2026-11-02,harga_pas,5854,en:The_Price_Is_Right
 2026-11-09,harga_pas,5938,en:The_Price_Is_Right
 2026-11-16,harga_pas,5414,en:The_Price_Is_Right
+2026-11-23,harga_pas,5918,en:The_Price_Is_Right
 2024-12-02,tebak_kata_kunci,156631,en:Wordle
 2024-12-09,tebak_kata_kunci,154573,en:Wordle
 2024-12-16,tebak_kata_kunci,165379,en:Wordle
@@ -1441,6 +1454,7 @@ week,game_id,wiki_views,articles
 2026-11-02,tebak_kata_kunci,96780,en:Wordle
 2026-11-09,tebak_kata_kunci,91390,en:Wordle
 2026-11-16,tebak_kata_kunci,91291,en:Wordle
+2026-11-23,tebak_kata_kunci,96037,en:Wordle
 2024-12-02,voting_meme,18140,en:Internet_meme|id:Meme
 2024-12-09,voting_meme,17857,en:Internet_meme|id:Meme
 2024-12-16,voting_meme,16423,en:Internet_meme|id:Meme
@@ -1544,6 +1558,7 @@ week,game_id,wiki_views,articles
 2026-11-02,voting_meme,12029,en:Internet_meme|id:Meme
 2026-11-09,voting_meme,11728,en:Internet_meme|id:Meme
 2026-11-16,voting_meme,12484,en:Internet_meme|id:Meme
+2026-11-23,voting_meme,12417,en:Internet_meme|id:Meme
 2024-12-02,ctx:Werewolf,79,en:Werewolf_(social_deduction_game)
 2024-12-09,ctx:Werewolf,64,en:Werewolf_(social_deduction_game)
 2024-12-16,ctx:Werewolf,109,en:Werewolf_(social_deduction_game)
@@ -1647,6 +1662,7 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Werewolf,84,en:Werewolf_(social_deduction_game)
 2026-11-09,ctx:Werewolf,85,en:Werewolf_(social_deduction_game)
 2026-11-16,ctx:Werewolf,80,en:Werewolf_(social_deduction_game)
+2026-11-23,ctx:Werewolf,75,en:Werewolf_(social_deduction_game)
 2024-12-02,ctx:Mafia,10092,en:Mafia_(party_game)
 2024-12-09,ctx:Mafia,10329,en:Mafia_(party_game)
 2024-12-16,ctx:Mafia,11426,en:Mafia_(party_game)
@@ -1750,6 +1766,7 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Mafia,7551,en:Mafia_(party_game)
 2026-11-09,ctx:Mafia,6123,en:Mafia_(party_game)
 2026-11-16,ctx:Mafia,15881,en:Mafia_(party_game)
+2026-11-23,ctx:Mafia,5253,en:Mafia_(party_game)
 2024-12-02,ctx:Among Us,16865,en:Among_Us
 2024-12-09,ctx:Among Us,24095,en:Among_Us
 2024-12-16,ctx:Among Us,19061,en:Among_Us
@@ -1853,6 +1870,7 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Among Us,10539,en:Among_Us
 2026-11-09,ctx:Among Us,10379,en:Among_Us
 2026-11-16,ctx:Among Us,9231,en:Among_Us
+2026-11-23,ctx:Among Us,8297,en:Among_Us
 2024-12-02,ctx:Codenames,4108,en:Codenames_(board_game)
 2024-12-09,ctx:Codenames,4379,en:Codenames_(board_game)
 2024-12-16,ctx:Codenames,5440,en:Codenames_(board_game)
@@ -1956,6 +1974,7 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Codenames,1293,en:Codenames_(board_game)
 2026-11-09,ctx:Codenames,1425,en:Codenames_(board_game)
 2026-11-16,ctx:Codenames,1353,en:Codenames_(board_game)
+2026-11-23,ctx:Codenames,1741,en:Codenames_(board_game)
 2024-12-02,ctx:Jackbox,2088,en:The_Jackbox_Party_Pack
 2024-12-09,ctx:Jackbox,2364,en:The_Jackbox_Party_Pack
 2024-12-16,ctx:Jackbox,2609,en:The_Jackbox_Party_Pack
@@ -2059,6 +2078,7 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Jackbox,1012,en:The_Jackbox_Party_Pack
 2026-11-09,ctx:Jackbox,1104,en:The_Jackbox_Party_Pack
 2026-11-16,ctx:Jackbox,982,en:The_Jackbox_Party_Pack
+2026-11-23,ctx:Jackbox,1590,en:The_Jackbox_Party_Pack
 2024-12-02,ctx:Kahoot,10794,en:Kahoot!
 2024-12-09,ctx:Kahoot,10367,en:Kahoot!
 2024-12-16,ctx:Kahoot,10118,en:Kahoot!
@@ -2162,3 +2182,4 @@ week,game_id,wiki_views,articles
 2026-11-02,ctx:Kahoot,5767,en:Kahoot!
 2026-11-09,ctx:Kahoot,4647,en:Kahoot!
 2026-11-16,ctx:Kahoot,4827,en:Kahoot!
+2026-11-23,ctx:Kahoot,4497,en:Kahoot!

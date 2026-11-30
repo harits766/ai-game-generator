@@ -107,5 +107,60 @@
     },
     "integrity_ok": true,
     "model": "Gradient Boosting (HistGB)"
+  },
+  {
+    "at": "2026-11-30T09:40:35+00:00",
+    "data_week": "2026-11-23",
+    "top": [
+      "voting_meme",
+      "harga_pas",
+      "survival_kuis",
+      "adu_receh",
+      "tebak_angka",
+      "emoji_tebak",
+      "satu_frekuensi",
+      "cerita_berantai",
+      "tebak_kata_kunci",
+      "fakta_hoaks"
+    ],
+    "pred": {
+      "voting_meme": 81.7,
+      "harga_pas": 57.0,
+      "survival_kuis": 56.6,
+      "adu_receh": 50.8,
+      "tebak_angka": 44.5,
+      "emoji_tebak": 41.8,
+      "satu_frekuensi": 41.6,
+      "cerita_berantai": 39.0,
+      "tebak_kata_kunci": 35.9,
+      "fakta_hoaks": 34.3
+    },
+    "multiverse": null,
+    "compare": {
+      "overlap": 9,
+      "kendall_tau": 0.444,
+      "masuk": [
+        "satu_frekuensi"
+      ],
+      "keluar": [
+        "debat_kilat"
+      ],
+      "verdict": "STABIL"
+    },
+    "backtest": {
+      "week_predicted": "2026-11-23",
+      "precision_at_10": 0.8,
+      "direction_acc": 0.8,
+      "missed": [
+        "harga_pas",
+        "siapa_paling"
+      ],
+      "false_in": [
+        "fakta_hoaks",
+        "tim_vs_tim"
+      ]
+    },
+    "integrity_ok": true,
+    "model": "Gradient Boosting (HistGB)"
   }
 ]
