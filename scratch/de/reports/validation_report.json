@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-07T13:55:25+00:00",
+  "run_at": "2026-12-07T14:12:47+00:00",
   "results": [
     {
       "cek": "katalog: game_id unik",
@@ -89,7 +89,7 @@
       "cek": "gtrends: semua game library ada datanya",
       "lolos": false,
       "level": "wajib",
-      "detail": "kurang: {'undercover', 'satu_frekuensi', 'gelombang_pikiran', 'tabu_kilat', 'kuis_kilat'}"
+      "detail": "kurang: {'tabu_kilat', 'undercover', 'kuis_kilat', 'gelombang_pikiran', 'satu_frekuensi'}"
     },
     {
       "cek": "gtrends: keyword ga kebanyakan nol (>50% minggu)",
