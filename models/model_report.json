@@ -4,89 +4,89 @@
   "selection_metric": "MAE_log (test 20 minggu terakhir)",
   "data_weeks": [
     "2024-12-23",
-    "2026-11-16"
+    "2026-11-23"
   ],
-  "test_from": "2026-07-06",
+  "test_from": "2026-07-13",
   "n_series": 21,
-  "n_train": 1680,
+  "n_train": 1701,
   "n_test": 420,
-  "google_trends_coverage": 0.619,
+  "google_trends_coverage": 0.714,
   "results": [
     {
       "model": "Baseline (naive: = minggu ini)",
-      "MAE_log": 0.1107,
-      "MAPE_views": 0.1126,
-      "R2_log": 0.9889,
+      "MAE_log": 0.1121,
+      "MAPE_views": 0.1145,
+      "R2_log": 0.9886,
       "Akurasi_arah": 0.0,
-      "Precision@10_momentum": 0.835
+      "Precision@10_momentum": 0.83
     },
     {
       "model": "Baseline (rata-rata 4 minggu)",
-      "MAE_log": 0.1252,
+      "MAE_log": 0.1245,
       "MAPE_views": 0.1268,
-      "R2_log": 0.988,
-      "Akurasi_arah": 0.5714,
-      "Precision@10_momentum": 0.79
+      "R2_log": 0.9878,
+      "Akurasi_arah": 0.5786,
+      "Precision@10_momentum": 0.795
     },
     {
       "model": "Ridge Regression",
-      "MAE_log": 0.1109,
-      "MAPE_views": 0.1133,
-      "R2_log": 0.9897,
-      "Akurasi_arah": 0.5286,
+      "MAE_log": 0.1113,
+      "MAPE_views": 0.1141,
+      "R2_log": 0.9895,
+      "Akurasi_arah": 0.5333,
       "Precision@10_momentum": 0.84
     },
     {
       "model": "Huber Regression (robust)",
-      "MAE_log": 0.1065,
-      "MAPE_views": 0.1071,
-      "R2_log": 0.9901,
-      "Akurasi_arah": 0.5738,
-      "Precision@10_momentum": 0.85
+      "MAE_log": 0.1071,
+      "MAPE_views": 0.1082,
+      "R2_log": 0.99,
+      "Akurasi_arah": 0.581,
+      "Precision@10_momentum": 0.84
     },
     {
       "model": "Random Forest",
-      "MAE_log": 0.1082,
-      "MAPE_views": 0.1097,
-      "R2_log": 0.9903,
-      "Akurasi_arah": 0.5262,
-      "Precision@10_momentum": 0.845
-    },
-    {
-      "model": "Gradient Boosting (HistGB)",
-      "MAE_log": 0.1054,
-      "MAPE_views": 0.105,
+      "MAE_log": 0.1072,
+      "MAPE_views": 0.1086,
       "R2_log": 0.9904,
-      "Akurasi_arah": 0.5595,
+      "Akurasi_arah": 0.5357,
       "Precision@10_momentum": 0.85
     },
     {
-      "model": "MLP (Neural Net)",
-      "MAE_log": 0.1143,
-      "MAPE_views": 0.1184,
-      "R2_log": 0.989,
-      "Akurasi_arah": 0.55,
+      "model": "Gradient Boosting (HistGB)",
+      "MAE_log": 0.1052,
+      "MAPE_views": 0.1053,
+      "R2_log": 0.9904,
+      "Akurasi_arah": 0.5786,
       "Precision@10_momentum": 0.845
+    },
+    {
+      "model": "MLP (Neural Net)",
+      "MAE_log": 0.1185,
+      "MAPE_views": 0.1229,
+      "R2_log": 0.9885,
+      "Akurasi_arah": 0.5262,
+      "Precision@10_momentum": 0.835
     }
   ],
   "feature_importance": {
-    "mom12": 0.1362062576215009,
-    "woy_sin": 0.03365443821443117,
-    "mom4": 0.024755519040570627,
-    "vol4": 0.00828553513867214,
-    "lv_t": 0.006684200163310572,
-    "roll12": 0.0029269548016149782,
-    "lv_lag3": 0.0027055525219326303,
-    "woy_cos": 0.0011011084974669183,
-    "gt_delta": 0.0004243650968552837,
-    "gt_t": 0.00015432230934147028,
-    "roll4": 0.00015369511596858844,
+    "mom12": 0.15566646859389438,
+    "woy_sin": 0.04835410210712696,
+    "mom4": 0.04281293215010991,
+    "vol4": 0.0069265250778379975,
+    "lv_t": 0.006614028012954609,
+    "woy_cos": 0.0022517605026952216,
+    "lv_lag2": 0.0017469936171048196,
+    "lv_lag1": 0.0010420112892109534,
+    "roll4": 0.000356334462024388,
+    "lv_lag3": 0.00021985010851823805,
+    "roll12": 0.0001594372408544098,
+    "gt_delta": 3.99863843727477e-06,
     "has_gt": 0.0,
     "next_ramadan": 0.0,
     "next_august": 0.0,
     "next_yearend": 0.0,
-    "next_school_holiday": -0.0010740819528889834,
-    "lv_lag2": -0.0014035334662463096,
-    "lv_lag1": -0.003199540594082162
+    "next_school_holiday": 0.0,
+    "gt_t": -0.0017238899811751196
   }
 }
