@@ -2,19 +2,19 @@ name: Cek sinyal real game arena (sementara)
 on:
   push:
     branches: [claude/project-thread-mos9rk]
-    paths: [scratch/fetch_arena_signals.py, .github/workflows/arena-signals-check.yml]
+    paths: [scratch/fetch_trends_batch.py]
 permissions:
   contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install pandas requests pytrends
-      - run: cd scratch && python fetch_arena_signals.py
+      - run: cd scratch && python fetch_trends_batch.py
       - name: Commit hasil ke branch ini
         run: |
           git config user.name "github-actions[bot]"
