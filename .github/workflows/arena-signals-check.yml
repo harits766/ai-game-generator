@@ -1,0 +1,17 @@
+name: Cek sinyal real game arena (sementara)
+on:
+  push:
+    branches: [claude/project-thread-mos9rk]
+    paths: [scratch/fetch_arena_signals.py, .github/workflows/arena-signals-check.yml]
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pandas requests pytrends
+      - run: cd scratch && python fetch_arena_signals.py
+      - uses: actions/upload-artifact@v4
+        with: { name: arena-signals, path: scratch/out }
