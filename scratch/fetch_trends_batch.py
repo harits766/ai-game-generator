@@ -19,7 +19,7 @@ ANCHOR = "kahoot"
 START = date(2024, 12, 2); end = datetime.now(timezone.utc).date() - timedelta(days=1)
 items = [(g, k) for g, k in KW.items() if k != ANCHOR]
 batches = [items[i:i + 4] for i in range(0, len(items), 4)]
-py = TrendReq(hl="id-ID", tz=420, timeout=(10, 30), retries=2, backoff_factor=2)
+py = TrendReq(hl="id-ID", tz=420, timeout=(10, 30))
 rows, log = [], {}
 time.sleep(30)
 for b in batches:
