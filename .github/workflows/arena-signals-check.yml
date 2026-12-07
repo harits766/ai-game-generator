@@ -3,6 +3,8 @@ on:
   push:
     branches: [claude/project-thread-mos9rk]
     paths: [scratch/fetch_arena_signals.py, .github/workflows/arena-signals-check.yml]
+permissions:
+  contents: write
 jobs:
   fetch:
     runs-on: ubuntu-latest
@@ -13,5 +15,9 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install pandas requests pytrends
       - run: cd scratch && python fetch_arena_signals.py
-      - uses: actions/upload-artifact@v4
-        with: { name: arena-signals, path: scratch/out }
+      - name: Commit hasil ke branch ini
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f scratch/out
+          git commit -m "data: hasil cek sinyal arena ($(date -u +%F))" && git push
