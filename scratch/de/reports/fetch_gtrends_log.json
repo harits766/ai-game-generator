@@ -1,0 +1,15 @@
+{
+  "run_at": "2026-12-07T13:55:24+00:00",
+  "anchor": "kahoot",
+  "keywords": {
+    "tebak kata": "gagal: TooManyRequestsError",
+    "family 100": "gagal: TooManyRequestsError",
+    "undercover game": "gagal: TooManyRequestsError",
+    "wavelength game": "gagal: TooManyRequestsError",
+    "codenames": "ok",
+    "among us": "ok",
+    "jackbox": "ok",
+    "tebak gambar": "ok",
+    "truth or dare": "ok"
+  }
+}
