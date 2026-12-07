@@ -28,34 +28,64 @@ def main():
     anchor_gid = next(s["game_id"] for s in src["series"] if s.get("gtrends") == anchor)
     batches = [items[i:i + 4] for i in range(0, len(items), 4)]
     py = TrendReq(hl="id-ID", tz=420, timeout=(10, 30))
-    rows, log = [], {}
-    for bi, b in enumerate(batches):
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%d")
+    rows, log, anchor_done = [], {}, False
+
+    def pull(bi, b):
+        nonlocal anchor_done
         kws = [k for _, k in b]
-        for attempt in range(4):
+        py.build_payload(kws + [anchor], timeframe=f"{START} {end}", geo="ID")
+        df = py.interest_over_time()
+        if df.empty:
+            raise ValueError("kosong")
+        bid = f"{run_id}-{bi}"
+        for t, x in df.iterrows():
+            wk = pd.Timestamp(t).date().isoformat()
+            part = bool(x.get("isPartial", False))
+            for g, k in b:
+                rows.append({"week_start": wk, "game_id": g, "keyword": k, "batch": bid,
+                             "interest": float(x[k]), "anchor_value": float(x[anchor]), "is_partial": part})
+            if not anchor_done:  # seri jangkar cukup disimpan dari batch pertama yang sukses
+                rows.append({"week_start": wk, "game_id": anchor_gid, "keyword": anchor, "batch": bid,
+                             "interest": float(x[anchor]), "anchor_value": float(x[anchor]), "is_partial": part})
+        anchor_done = True
+        for k in kws:
+            log[k] = "ok"
+
+    pending = list(enumerate(batches))
+    for rnd in range(3):  # 3 putaran; batch yang gagal dicoba lagi di putaran berikutnya
+        failed = []
+        for bi, b in pending:
             try:
-                py.build_payload(kws + [anchor], timeframe=f"{START} {end}", geo="ID")
-                df = py.interest_over_time()
-                for t, x in df.iterrows():
-                    wk = pd.Timestamp(t).date().isoformat()
-                    for g, k in b:
-                        rows.append({"week_start": wk, "game_id": g, "keyword": k, "batch": bi,
-                                     "interest": float(x[k]), "anchor_value": float(x[anchor]), "is_partial": bool(x.get("isPartial", False))})
-                    if bi == 0:  # jangkar sendiri cukup disimpan sekali
-                        rows.append({"week_start": wk, "game_id": anchor_gid, "keyword": anchor, "batch": bi,
-                                     "interest": float(x[anchor]), "anchor_value": float(x[anchor]), "is_partial": bool(x.get("isPartial", False))})
-                for k in kws:
-                    log[k] = "ok"
-                break
+                pull(bi, b)
             except Exception as e:
-                for k in kws:
+                for _, k in b:
                     log[k] = f"gagal: {type(e).__name__}"
-                time.sleep(60 * (attempt + 1))
-        time.sleep(25)
+                failed.append((bi, b))
+            time.sleep(25)
+        pending = failed
+        if not pending:
+            break
+        time.sleep(120 * (rnd + 1))
+
+    # keyword yang tetap gagal: pakai data dari tarikan sebelumnya (kalau ada), ditandai di log
+    old_path = RAW / "gtrends_weekly.csv"
+    if old_path.exists():
+        old = pd.read_csv(old_path)
+        got = {r["keyword"] for r in rows}
+        keep = old[~old["keyword"].isin(got)]
+        if not anchor_done:
+            keep = old[~old["keyword"].isin(got - {anchor})]
+        for k in keep["keyword"].unique():
+            log[k] = log.get(k, "") + " -> pakai data lama"
+        rows += keep.to_dict("records")
     if rows:
         pd.DataFrame(rows).to_csv(RAW / "gtrends_weekly.csv", index=False)
     (REPORTS / "fetch_gtrends_log.json").write_text(json.dumps(
         {"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "anchor": anchor, "keywords": log}, indent=2))
     ok = sum(v == "ok" for v in log.values())
+    if not anchor_done:
+        ok = 0
     print(f"gtrends: {len(rows)} baris, ok {ok}/{len(log)} keyword")
     if ok == 0:
         print("Google Trends gagal semua (kemungkinan diblokir). File lama ga ditimpa.")

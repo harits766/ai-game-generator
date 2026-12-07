@@ -63,10 +63,9 @@ def clean_gtrends() -> pd.DataFrame:
     g["is_partial"] = g["is_partial"].astype(str).str.lower().isin(["true", "1"])
     r["partial_rows_dropped"] = int(g["is_partial"].sum())
     g = g[~g["is_partial"]].drop_duplicates(["week_start", "game_id"])
-    # skala ulang: semua batch disetarakan ke batch 0 lewat rata-rata nilai jangkar
-    base = g.loc[g["batch"] == 0].drop_duplicates("week_start")["anchor_value"].mean()
+    # skala ulang: tiap batch dibagi rata-rata nilai jangkar di batch itu -> 100 = rata-rata minat "kahoot"
     factor = g.groupby("batch")["anchor_value"].transform("mean")
-    g["interest_scaled"] = (g["interest"] * base / factor.replace(0, np.nan)).round(3)
+    g["interest_scaled"] = (g["interest"] / factor.replace(0, np.nan) * 100).round(3)
     g = g.rename(columns={"interest": "interest_raw"})
     r["clean_rows"] = len(g)
     report["gtrends"] = r

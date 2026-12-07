@@ -107,7 +107,7 @@ def main():
             "split_rule": f"train < {SPLIT_VALID} <= valid < {SPLIT_TEST} <= test (week_start). Test nambah tiap refresh mingguan.",
             "notes": [
                 "role=library: game yang bisa direkomendasikan; role=context: game pembanding, boleh dipakai buat training model tren.",
-                "gtrends sudah diskalakan ke batch jangkar (kahoot). Nilai 0 = volume di bawah ambang Google, bukan data hilang.",
+                "gtrends = interest_scaled (100 = rata-rata minat kahoot). Nilai 0 = volume di bawah ambang Google, bukan data hilang.",
                 "Baris paling awal punya lag kosong (NaN) dan baris terakhir punya target kosong; filter sesuai kebutuhan.",
             ],
         },
