@@ -17,7 +17,6 @@ export function makeMenu(GAMES) {
       const n = C.active.length;
       const ai = C.meta.ai;
       const pickId = ai && GAMES[ai.game] ? ai.game : null;
-      const rest = LIBRARY.filter((id) => id !== pickId);
       return `
       <div class="menuhead">
         <div class="row"><button class="btn" data-act="showJoin">📱 QR Join</button><button class="btn" data-act="split">🔀 Acak Kubu</button><button class="btn" data-act="showBoard">📣 Klasemen ke semua HP</button></div>
@@ -25,13 +24,14 @@ export function makeMenu(GAMES) {
       ${n < 3 ? `<div class="card warn">Baru ${n} orang yang masuk. Klik <b>📱 QR Join</b> biar yang lain scan.</div>` : ''}
       ${pickId ? `
         <section class="group aipick">
-          <h3>⭐ Pilihan AI buat acara ini <small>${ai.custom ? 'game custom (slot ke-6)' : 'dari model tren + daya tarik'} • ${ai.rounds} konten${ai.topic ? ` • topik: ${esc(ai.topic)}` : ''}${ai.doc ? ` • materi: ${esc(ai.doc)}` : ''}</small></h3>
+          <h3>⭐ Game buat acara ini <small>${ai.custom ? 'game custom (slot ke-6)' : 'dari model tren + daya tarik'} • ${ai.rounds} konten${ai.topic ? ` • topik: ${esc(ai.topic)}` : ''}${ai.doc ? ` • materi: ${esc(ai.doc)}` : ''}</small></h3>
           <div class="tiles">${tile(GAMES[pickId], pickId, 'hero')}</div>
         </section>` : ''}
+      ${pickId ? '' : `
       <section class="group">
-        <h3>🎲 Library game <small>${pickId ? 'Game lain pakai bank soal bawaan' : 'Semua main lewat HP, skor masuk ke kubu'}</small></h3>
-        <div class="tiles">${rest.map((id) => (GAMES[id] ? tile(GAMES[id], id) : '')).join('')}</div>
-      </section>`;
+        <h3>🎲 Library game <small>Semua main lewat HP, skor masuk ke kubu</small></h3>
+        <div class="tiles">${LIBRARY.map((id) => (GAMES[id] ? tile(GAMES[id], id) : '')).join('')}</div>
+      </section>`}`;
     },
     hostActs: {
       pick: (C, id) => {
