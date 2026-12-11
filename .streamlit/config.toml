@@ -10,5 +10,8 @@ font = "sans serif"
 maxUploadSize = 5
 runOnSave = false
 
+[client]
+showErrorDetails = "none"   # error ga nampilin traceback ke user (detail tetap di log)
+
 [browser]
 gatherUsageStats = false
