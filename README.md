@@ -20,7 +20,7 @@ dipilih dari tren nyata dan kontennya dibikin otomatis dari materi acara.
              ┌──────────── Streamlit studio (app.py, ui/) ─────────────┐
  host ─────▶ │ 1 alur: materi sendiri / ide dari sistem + chat AI      │
              │ agent LangChain (core/agent.py) ─▶ chain konten          │──┐ PUT rooms/<KODE>.json
-             │ ADMIN (password): Monitoring · Tren · GT · Data & Model  │  │ (Firebase REST)
+             │ app admin terpisah (admin_app.py, password): monitoring  │  │ (Firebase REST)
              └──────────────────────────────────────────────────────────┘  ▼
  data_engineering/ ─▶ scripts/train_*.py ─▶ data/ml/game_scores.csv     Firebase Realtime Database (Spark, gratis)
  (GitHub Actions tiap Senin, hasil lewat PR)                               ▲         ▲
@@ -144,8 +144,9 @@ Panduan langkah demi langkah: **[docs/SETUP.md](docs/SETUP.md)** (Firebase Spark
 ## Struktur
 
 ```
-app.py, ui/             studio Streamlit: sisi user (Buat Game, Game Custom) + sisi admin berpassword
-                        (Monitoring, Tren & Library, Ground Truth, Data & Model)
+app.py                  app USER Streamlit (Buat Game, Game Custom)
+admin_app.py            app ADMIN Streamlit terpisah, berpassword (Monitoring, Tren & Library, Ground Truth, Data & Model)
+ui/                     halaman + komponen Streamlit
 core/                   agent, lc_agent, llm, generator, documents, catalog, library, rooms (Firebase),
                         trend_model, appeal, ground_truth, rules, storage, config
 web/                    web arena (index.html, css/, js/app.js, js/games/{kuis,tabu,frekuensi,undercover,gelombang}.js)
