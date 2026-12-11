@@ -1,13 +1,14 @@
 """Komponen UI bersama Streamlit (studio host): CSS ala game show, QR, status mesin."""
 from __future__ import annotations
 
+import hmac
 import io
 
 import segno
 import streamlit as st
 
 from core.generator import cache_stats
-from core.llm import status_label
+from core.llm import _secret, status_label
 from core.rooms import is_mock, web_url
 
 CSS = """
@@ -51,6 +52,44 @@ def qr_png(url: str, scale: int = 6) -> bytes:
     buf = io.BytesIO()
     segno.make(url, error="m").save(buf, kind="png", scale=scale, border=2)
     return buf.getvalue()
+
+
+def admin_password() -> str:
+    return _secret("ADMIN_PASSWORD")
+
+
+def is_admin() -> bool:
+    return bool(st.session_state.get("is_admin"))
+
+
+def admin_login():
+    """Login admin di sidebar. Password dari secret ADMIN_PASSWORD (tanpa secret = admin terkunci)."""
+    with st.sidebar:
+        if is_admin():
+            st.success("🔐 Mode admin aktif")
+            if st.button("Keluar admin", use_container_width=True):
+                st.session_state["is_admin"] = False
+                st.rerun()
+            return
+        with st.expander("🔐 Admin"):
+            if not admin_password():
+                st.caption("Admin terkunci: isi secret `ADMIN_PASSWORD` dulu.")
+                return
+            with st.form("admin_login", clear_on_submit=True, border=False):
+                pw = st.text_input("Password admin", type="password")
+                if st.form_submit_button("Masuk", use_container_width=True):
+                    if hmac.compare_digest(pw.encode(), admin_password().encode()):
+                        st.session_state["is_admin"] = True
+                        st.rerun()
+                    st.error("Password salah.")
+
+
+def sidebar_user():
+    with st.sidebar:
+        st.markdown("### 🎉 Cara pakai")
+        st.caption("1. Ceritain acaranya (dan upload materi kalau ada).\n\n"
+                   "2. AI milihin game + bikin soalnya.\n\n"
+                   "3. Buka link HOST di laptop, peserta scan QR pakai HP.")
 
 
 def sidebar_status():

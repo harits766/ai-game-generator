@@ -32,7 +32,10 @@ OPENAI_API_KEY = "..."        # opsional, cadangan kalau Gemini limit
 GITHUB_TOKEN = "..."          # fine-grained, Contents read/write repo ini (log request ke branch data)
 FIREBASE_DB_URL = "https://...firebasedatabase.app"   # SAMA dengan web/js/config.js
 WEB_URL = "https://ai-game-arena.netlify.app"         # URL Netlify dari langkah 2
+ADMIN_PASSWORD = "..."        # buat buka sisi admin (Monitoring, Tren, Ground Truth, Data & Model)
 ```
+
+User biasa cuma lihat **Buat Game** + **Game Custom**. Sisi admin dibuka lewat **🔐 Admin** di sidebar.
 
 3. Setelah dapet URL Streamlit, isi `STUDIO_URL` di `web/js/config.js` biar arena punya tombol balik ke studio (opsional), lalu push.
 
