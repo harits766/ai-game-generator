@@ -62,26 +62,29 @@ def is_admin() -> bool:
     return bool(st.session_state.get("is_admin"))
 
 
-def admin_login():
-    """Login admin di sidebar. Password dari secret ADMIN_PASSWORD (tanpa secret = admin terkunci)."""
-    with st.sidebar:
-        if is_admin():
-            st.success("🔐 Mode admin aktif")
+def admin_gate():
+    """Halaman login admin (app terpisah). Password dari secret ADMIN_PASSWORD; tanpa secret = terkunci."""
+    if is_admin():
+        with st.sidebar:
             if st.button("Keluar admin", use_container_width=True):
                 st.session_state["is_admin"] = False
                 st.rerun()
-            return
-        with st.expander("🔐 Admin"):
-            if not admin_password():
-                st.caption("Admin terkunci: isi secret `ADMIN_PASSWORD` dulu.")
-                return
-            with st.form("admin_login", clear_on_submit=True, border=False):
-                pw = st.text_input("Password admin", type="password")
-                if st.form_submit_button("Masuk", use_container_width=True):
-                    if hmac.compare_digest(pw.encode(), admin_password().encode()):
-                        st.session_state["is_admin"] = True
-                        st.rerun()
-                    st.error("Password salah.")
+        return
+    _, mid, _ = st.columns([1, 2, 1])
+    with mid:
+        st.markdown('<div class="hero"><h1>🔐 Admin · AI Game Generator</h1>'
+                    '<p>Monitoring, tren, ground truth, data & model.</p></div>', unsafe_allow_html=True)
+        if not admin_password():
+            st.error("Admin terkunci: isi secret `ADMIN_PASSWORD` di app ini dulu.")
+            st.stop()
+        with st.form("admin_login", clear_on_submit=True):
+            pw = st.text_input("Password admin", type="password")
+            if st.form_submit_button("Masuk", type="primary", use_container_width=True):
+                if hmac.compare_digest(pw.encode(), admin_password().encode()):
+                    st.session_state["is_admin"] = True
+                    st.rerun()
+                st.error("Password salah.")
+    st.stop()
 
 
 def sidebar_user():
