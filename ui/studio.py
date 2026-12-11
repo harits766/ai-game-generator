@@ -21,7 +21,7 @@ from core.documents import DocumentError, from_text, parse_bytes
 from core.ground_truth import load_history, update_ground_truth
 from core.rules import TEMPLATE, validate
 
-from .common import qr_png
+from .common import is_admin, qr_png
 
 PALETTE = ["#46178F", "#E21B3C", "#1368CE", "#D89E00", "#26890C", "#864CBF", "#0891B2", "#333333"]
 DE = ROOT / "data_engineering"
@@ -53,7 +53,8 @@ def room_card(info: dict, key: str):
         with c2:
             st.markdown(f'<div class="muted">KODE ROOM</div><div class="code">{info["room_code"]}</div>',
                         unsafe_allow_html=True)
-            st.markdown(f"**{info['game']}** · {info['rounds']} item konten · konten dari {info.get('provider')}")
+            st.markdown(f"**{info['game']}** · {info['rounds']} item konten"
+                        + (f" · konten dari {info.get('provider')}" if is_admin() else ""))
             st.link_button("💻 Buka layar HOST (laptop)", info["host_url"], type="primary", use_container_width=True)
             st.code(info["player_url"], language=None)
             st.caption("Bagikan link di atas ke peserta, atau suruh scan QR. Game jalan realtime di web arena.")
@@ -61,7 +62,7 @@ def room_card(info: dict, key: str):
                 st.info("Mode mock: buka link host & peserta di browser yang sama (tab beda). "
                         "Set FIREBASE_DB_URL biar bisa main dari banyak HP.")
         if info.get("preview"):
-            with st.expander("👀 Intip konten yang dibuat"):
+            with st.expander("👀 Intip konten yang dibuat (jangan dibuka di depan peserta)"):
                 st.json(info["preview"], expanded=True)
 
 
@@ -157,6 +158,8 @@ def _trace(trace: list[dict], engine: str, key: str):
     rooms = [t["result"] for t in trace if t["tool"] == "create_room" and "room_code" in t["result"]]
     for i, r in enumerate(rooms):
         room_card(r, key=f"{key}_{r['room_code']}_{i}")
+    if not is_admin():
+        return
     with st.expander(f"🔧 Jejak agent · {engine} · {len(trace)} tool call"):
         for t in trace:
             st.markdown(f"**{t['tool']}**({json.dumps(t['args'], ensure_ascii=False)[:200]})")
@@ -186,8 +189,9 @@ def _quick_form():
         st.warning("Ga ada game yang cocok. Ubah jumlah pemain.")
         return
     for r in recs:
-        st.markdown(f'<div class="card"><h4>{r["name"]} <span class="pill">skor {r["score"]:.2f}</span>'
-                    f'<span class="pill">tren {r["trend_score"]}</span></h4>'
+        pills = (f' <span class="pill">skor {r["score"]:.2f}</span><span class="pill">tren {r["trend_score"]}</span>'
+                 if is_admin() else "")
+        st.markdown(f'<div class="card"><h4>{r["name"]}{pills}</h4>'
                     f'<span class="muted">{"; ".join(r["reasons"])}</span></div>', unsafe_allow_html=True)
     choice = st.radio("Pilih game", [r["game_id"] for r in recs], horizontal=True,
                       format_func=lambda g: next(r["name"] for r in recs if r["game_id"] == g))
@@ -257,6 +261,71 @@ def page_custom():
                     _ctx(), gid, {"players": 10, "duration_min": 20, "topic": idea})
         if st.session_state.get("custom_room"):
             room_card(st.session_state["custom_room"], "custom")
+
+
+# ---------------------------------------------------------------------------
+# ADMIN · Monitoring
+# ---------------------------------------------------------------------------
+def page_monitor():
+    from core.generator import cache_stats
+    from core.llm import status_label
+    from core.rooms import db_url, is_mock, web_url
+    from core.storage import status as storage_status
+
+    hero("📊 Monitoring (admin)", "Kesehatan sistem + pemakaian: LLM, Firebase, cache, log request, dan event library.")
+    rt = library.load_runtime_requests()
+    ts = pd.to_datetime(rt["timestamp"], errors="coerce") if len(rt) else pd.Series(dtype="datetime64[ns]")
+    now = pd.Timestamp.now()
+    c = st.columns(4)
+    c[0].metric("Total room dibuat", len(rt))
+    c[1].metric("Room 7 hari terakhir", int((ts >= now - pd.Timedelta(days=7)).sum()) if len(rt) else 0)
+    c[2].metric("Room hari ini", int((ts.dt.date == now.date()).sum()) if len(rt) else 0)
+    cs = cache_stats()
+    hit = cs["hit"] / max(1, cs["hit"] + cs["miss"])
+    c[3].metric("Cache hit rate", f"{hit:.0%}", f"{cs['size']}/{cs['maxsize']} entri", delta_color="off")
+
+    st.subheader("Status layanan")
+    stg = storage_status()
+    svc = pd.DataFrame([
+        {"Layanan": "LLM", "Status": status_label(), "Catatan": "rantai fallback, offline kalau semua gagal"},
+        {"Layanan": "Firebase RTDB", "Status": "MOCK (belum di-set)" if is_mock() else "terhubung",
+         "Catatan": db_url() or "-"},
+        {"Layanan": "Web arena", "Status": "aktif", "Catatan": web_url()},
+        {"Layanan": "Log request", "Status": stg.get("backend"),
+         "Catatan": f"sync terakhir {stg.get('last_sync') or '-'}"
+                    + (f" · error: {stg['last_error']}" if stg.get("last_error") else "")},
+    ])
+    st.dataframe(svc, hide_index=True, use_container_width=True)
+
+    st.subheader("Request in-app")
+    if not len(rt):
+        st.info("Belum ada room yang dibuat.")
+    else:
+        names = {g.get("id"): g.get("name") for g in library.all_games()}
+        rt = rt.assign(game=rt["game_id"].map(lambda g: names.get(g, g)), _ts=ts)
+        a, b = st.columns(2)
+        per_game = rt["game"].value_counts().rename_axis("game").reset_index(name="room")
+        a.plotly_chart(px.bar(per_game, x="room", y="game", orientation="h", color="game",
+                              color_discrete_sequence=PALETTE, title="Room per game")
+                       .update_layout(showlegend=False, height=300, margin=dict(l=0, r=0, t=40, b=0)),
+                       use_container_width=True)
+        daily = rt.dropna(subset=["_ts"]).groupby(rt["_ts"].dt.date).size().rename_axis("tanggal").reset_index(name="room")
+        b.plotly_chart(px.line(daily, x="tanggal", y="room", markers=True, title="Room per hari",
+                               color_discrete_sequence=PALETTE)
+                       .update_layout(height=300, margin=dict(l=0, r=0, t=40, b=0)), use_container_width=True)
+        cols = [k for k in ["timestamp", "game", "players", "duration_min", "event_type", "mode", "location"]
+                if k in rt.columns]
+        st.dataframe(rt.sort_values("timestamp", ascending=False)[cols].head(50), hide_index=True,
+                     use_container_width=True)
+        st.download_button("⬇️ Unduh log request (CSV)", rt.drop(columns=["_ts"]).to_csv(index=False),
+                           "runtime_requests.csv", "text/csv")
+
+    st.subheader("Event library")
+    ev = library.load_state().get("events", [])
+    if ev:
+        st.dataframe(pd.DataFrame(ev[::-1]), hide_index=True, use_container_width=True)
+    else:
+        st.caption("Belum ada event (refresh library, game custom masuk/keluar slot).")
 
 
 # ---------------------------------------------------------------------------
