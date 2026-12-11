@@ -1,91 +1,71 @@
-"""Katalog template game (pool). Library aktif = Top-10 dari pool ini + 1 slot multiverse.
+"""Katalog game library: 5 game dari Data Engineering + 1 slot game custom.
 
-Setiap game memakai salah satu MEKANIK yang didukung engine (core/engine.py).
-Game baru (custom/AI) juga wajib memakai salah satu mekanik ini, sehingga AI
-tidak pernah menulis kode, hanya mengisi spesifikasi yang tervalidasi.
+Sumber kebenaran: data_engineering/catalog/games_catalog.json (dibuat Data Engineer).
+Tiap game dimainkan di web arena (folder web/, model Sigmagenk Arena) dengan engine-nya sendiri.
+Game custom (slot ke-6) WAJIB memakai salah satu dari 5 engine ini sebagai game dasar, jadi AI
+tidak pernah menulis kode: AI cuma mengisi nama, aturan, dan konten yang lolos validasi.
 """
 from __future__ import annotations
 
-MECHANICS = {
-    "quiz": "Pilihan ganda, poin benar + bonus kecepatan",
-    "truefalse": "Benar/Salah (fakta atau hoaks), poin benar + bonus kecepatan",
-    "majority": "Pilih jawaban; poin kalau sama dengan mayoritas",
-    "estimate": "Tebak angka; paling dekat menang",
-    "open_vote": "Semua tulis jawaban bebas lalu voting jawaban terbaik",
+import json
+from functools import lru_cache
+
+from .config import ROOT
+
+CATALOG_PATH = ROOT / "data_engineering" / "catalog" / "games_catalog.json"
+
+# game_id (katalog) -> engine di web/js/games/*.js + jenis konten yang dibuat generator
+ENGINES: dict[str, dict] = {
+    "kuis_kilat":        {"engine": "kuis",       "emoji": "⚡", "content": "quiz",
+                          "content_desc": "soal pilihan ganda 4 opsi dari materi"},
+    "tabu_kilat":        {"engine": "tabu",       "emoji": "🚫", "content": "tabu",
+                          "content_desc": "kata rahasia + 4 kata terlarang"},
+    "satu_frekuensi":    {"engine": "frekuensi",  "emoji": "🧠", "content": "herd",
+                          "content_desc": "pertanyaan terbuka, jawaban mayoritas menang"},
+    "undercover":        {"engine": "undercover", "emoji": "🕵️", "content": "undercover",
+                          "content_desc": "pasangan kata mirip (warga vs penyusup)"},
+    "gelombang_pikiran": {"engine": "gelombang",  "emoji": "🎚️", "content": "spectrum",
+                          "content_desc": "spektrum dua kutub (kiri vs kanan)"},
 }
+BASE_GAMES = {gid: f"{e['emoji']} {e['content_desc']}" for gid, e in ENGINES.items()}
+MECHANICS = BASE_GAMES   # nama lama, dipakai validator & UI
 
-# keywords dipakai untuk mencocokkan sinyal tren (Google Trends / TikTok / X)
-GAMES: list[dict] = [
-    {"id": "kuis_kilat", "name": "Kuis Kilat", "mechanic": "quiz",
-     "desc": "Kuis pilihan ganda cepat ala acara TV, makin cepat makin banyak poin.",
-     "keywords": ["kuis", "trivia"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "fakta_hoaks", "name": "Fakta atau Hoaks", "mechanic": "truefalse",
-     "desc": "Tebak pernyataan dari materi: fakta atau hoaks?",
-     "keywords": ["hoaks", "cek fakta"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "satu_frekuensi", "name": "Satu Frekuensi", "mechanic": "majority",
-     "desc": "Jawab sesuai isi kepala mayoritas. Beda sendiri = 0 poin.",
-     "keywords": ["satu frekuensi", "survey bilang"], "min_players": 4, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "tebak_angka", "name": "Tebak Angka", "mechanic": "estimate",
-     "desc": "Tebak angka dari materi (tahun, persen, jumlah). Paling dekat menang.",
-     "keywords": ["tebak angka"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "adu_receh", "name": "Adu Receh", "mechanic": "open_vote",
-     "desc": "Jelaskan istilah dari materi dengan gaya paling receh, lalu voting.",
-     "keywords": ["receh", "jokes bapak"], "min_players": 3, "max_players": 20,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "debat_kilat", "name": "Debat Kilat", "mechanic": "open_vote",
-     "desc": "Tulis argumen 1 kalimat paling kuat untuk mosi dari materi, lalu voting.",
-     "keywords": ["debat", "mosi"], "min_players": 3, "max_players": 20,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "survival_kuis", "name": "Survival Kuis", "mechanic": "quiz",
-     "desc": "Kuis gugur: salah dua kali, kamu jadi penonton.", "variant": "survival",
-     "keywords": ["survival", "squid game"], "min_players": 4, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "tim_vs_tim", "name": "Kubu vs Kubu", "mechanic": "quiz",
-     "desc": "Kuis antar dua kubu, skor kubu = rata-rata anggota.", "variant": "teams",
-     "keywords": ["lomba 17an", "cerdas cermat"], "min_players": 4, "max_players": 30,
-     "modes": ["offline", "hybrid"], "launch_week": 0},
-    {"id": "emoji_tebak", "name": "Tebak Emoji", "mechanic": "quiz",
-     "desc": "Tebak istilah dari materi yang disandikan jadi emoji.",
-     "keywords": ["tebak emoji"], "min_players": 2, "max_players": 30,
-     "modes": ["online", "hybrid", "offline"], "launch_week": 0},
-    {"id": "siapa_paling", "name": "Siapa Paling", "mechanic": "majority",
-     "desc": "Pilih opsi yang paling cocok menurut kelompok, cari yang sefrekuensi.",
-     "keywords": ["siapa paling", "most likely to"], "min_players": 4, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "cerita_berantai", "name": "Cerita Berantai", "mechanic": "open_vote",
-     "desc": "Lanjutkan cerita dari kalimat materi, voting lanjutan terbaik.",
-     "keywords": ["cerita berantai", "storytelling"], "min_players": 3, "max_players": 20,
-     "modes": ["online", "hybrid", "offline"], "launch_week": 0},
-    {"id": "mitos_sains", "name": "Mitos vs Sains", "mechanic": "truefalse",
-     "desc": "Pernyataan populer di masyarakat: mitos atau terbukti?",
-     "keywords": ["mitos", "fakta unik"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    {"id": "harga_pas", "name": "Harga Pas", "mechanic": "estimate",
-     "desc": "Tebak angka statistik terkait topik (biaya, jumlah, persen).",
-     "keywords": ["tebak harga"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 0},
-    # dua game yang "lahir" belakangan, untuk mensimulasikan game baru yang naik daun
-    {"id": "tebak_kata_kunci", "name": "Tebak Kata Kunci", "mechanic": "quiz",
-     "desc": "Kalimat materi dengan kata kunci hilang, tebak katanya.",
-     "keywords": ["tebak kata", "teka teki"], "min_players": 2, "max_players": 30,
-     "modes": ["offline", "online", "hybrid"], "launch_week": 60},
-    {"id": "voting_meme", "name": "Caption Meme", "mechanic": "open_vote",
-     "desc": "Bikin caption meme dari situasi di materi, voting yang paling kena.",
-     "keywords": ["meme", "caption challenge"], "min_players": 3, "max_players": 20,
-     "modes": ["online", "hybrid", "offline"], "launch_week": 75},
-]
 
+@lru_cache(maxsize=1)
+def _raw() -> dict:
+    return json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+
+
+def _to_game(g: dict) -> dict:
+    e = ENGINES[g["game_id"]]
+    return {"id": g["game_id"], "name": g["name"], "desc": g["description"], "how_to_play": g["how_to_play"],
+            "mechanic": g["game_id"], "engine": e["engine"], "emoji": e["emoji"], "content": e["content"],
+            "min_players": g["players_min"], "max_players": g["players_max"],
+            "ideal_min": g["players_ideal_min"], "ideal_max": g["players_ideal_max"],
+            "duration_min": g["duration_min"], "team_based": g["team_based"],
+            "conversation_depth": g["conversation_depth"], "physical_intensity": g["physical_intensity"],
+            "from_material": g["customizable_from_material"], "timers": g["default_timers_s"],
+            "modes": ["offline", "online", "hybrid"]}
+
+
+@lru_cache(maxsize=1)
+def games() -> tuple[dict, ...]:
+    return tuple(_to_game(g) for g in _raw()["games"] if g["game_id"] in ENGINES)
+
+
+GAMES: list[dict] = list(games())
 GAME_BY_ID = {g["id"]: g for g in GAMES}
 
 
 def get_game(game_id: str, extra: dict | None = None) -> dict | None:
-    """Cari game di pool, atau di dict tambahan (mis. game multiverse/custom)."""
+    """Cari game di library, atau di dict tambahan (game custom slot ke-6)."""
     if game_id in GAME_BY_ID:
         return GAME_BY_ID[game_id]
     if extra and game_id in extra:
         return extra[game_id]
     return None
+
+
+def engine_of(game: dict) -> dict:
+    """Engine web + jenis konten untuk game library atau custom (custom ikut game dasarnya)."""
+    return ENGINES[game.get("base_game") or game["id"]]

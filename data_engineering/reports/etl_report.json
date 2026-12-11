@@ -1,0 +1,23 @@
+{
+  "games": {
+    "rows": 5
+  },
+  "wiki": {
+    "raw_rows": 8763,
+    "zero_days_filled": 57,
+    "incomplete_article_weeks_dropped": 0,
+    "weeks_with_missing_article": 0,
+    "clean_rows": 1050
+  },
+  "gtrends": {
+    "raw_rows": 1060,
+    "partial_rows_dropped": 10,
+    "clean_rows": 1050
+  },
+  "bgg": {
+    "raw_rows": 4601,
+    "implausible_dropped": 289,
+    "clean_rows": 4312,
+    "analogs_unresolved": []
+  }
+}

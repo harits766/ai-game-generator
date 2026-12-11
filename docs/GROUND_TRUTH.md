@@ -1,85 +1,90 @@
 # GROUND TRUTH: Library Game AI Game Generator
 
-> Dokumen ini di-generate otomatis oleh `core/ground_truth.py`. Jangan edit manual;
+> Di-generate otomatis oleh `core/ground_truth.py`. Jangan edit manual;
 > jalankan `python scripts/update_ground_truth.py` atau tombol **Update Ground Truth** di app.
 
-- Diperbarui: **2026-12-07T09:38:55+00:00**
+- Diperbarui: **2026-12-11T07:25:56+00:00**
 - Minggu data terakhir: **2026-11-30**
-- Model prediksi: **Gradient Boosting (HistGB)**
-- Status Top-10: **STABIL** (overlap 8/10 dengan versi sebelumnya, Kendall tau = 0.429)
+- Model tren dipakai: **Gradient Boosting (HistGB)**
+- Status Top-3: **STABIL** (overlap 2/3 dengan versi sebelumnya, Spearman urutan = 0.4)
 - Integritas: **LULUS**
 
-## 1. Library aktif (Top-10)
+## 1. Library (5 game, urut skor)
 
-Skor = (1 - w) x [0,65 x tren real + 0,35 x daya tarik BGG] + w x request in-app, w = 0.32 (naik otomatis seiring data request in-app bertambah).
+Skor = (1 - w) x [0,65 x tren + 0,35 x daya tarik] + w x request in-app, w = 0.00 (naik otomatis seiring request in-app).
 
-| # | Game | Mekanik | Skor | Wikipedia views/minggu | Momentum | Google Trends ID | Daya tarik BGG | Request in-app 28 hari |
-|---|---|---|---|---|---|---|---|---|
-| 1 | Caption Meme (`voting_meme`) | open_vote | 87.9 | 13,937 | +0.044 | 86 | 0.39 | 13 |
-| 2 | Adu Receh (`adu_receh`) | open_vote | 49.2 | 2,187 | +0.119 | 25 | 0.39 | 1 |
-| 3 | Survival Kuis (`survival_kuis`) | quiz | 50.9 | 14,265 | -0.111 | 1 | 0.34 | 4 |
-| 4 | Cerita Berantai (`cerita_berantai`) | open_vote | 50.7 | 1,804 | -0.042 | 51 | 0.39 | 0 |
-| 5 | Harga Pas (`harga_pas`) | estimate | 47.3 | 5,403 | -0.148 | 39 | 0.41 | 0 |
-| 6 | Fakta atau Hoaks (`fakta_hoaks`) | truefalse | 46.6 | 708 | +0.006 | 100 | 0.35 | 0 |
-| 7 | Tebak Angka (`tebak_angka`) | estimate | 44.5 | 1,192 | -0.285 | 51 | 0.41 | 3 |
-| 8 | Satu Frekuensi (`satu_frekuensi`) | majority | 33.6 | 7,878 | -0.095 | 26 | 0.32 | 1 |
-| 9 | Siapa Paling (`siapa_paling`) | majority | 32.4 | 554 | -0.056 | 71 | 0.32 | 0 |
-| 10 | Kubu vs Kubu (`tim_vs_tim`) | quiz | 31.8 | 284 | -0.014 | 10 | 0.32 | 0 |
+| # | Game | Skor | Wikipedia views/minggu | Momentum Wikipedia (prediksi) | Google Trends ID | Prediksi rating BGG | Request 28 hari |
+|---|---|---|---|---|---|---|---|
+| 1 | Undercover (`undercover`) | 68.9 | 4,050 | -0.410 | 1.8 | 6.46 | 0 |
+| 2 | Gelombang Pikiran (`gelombang_pikiran`) | 51.8 | 625 | +0.096 | 0.0 | 5.98 | 0 |
+| 3 | Kuis Kilat (`kuis_kilat`) | 50.9 | 4,639 | +0.011 | 75.8 | 6.11 | 0 |
+| 4 | Satu Frekuensi (`satu_frekuensi`) | 46.0 | 7,878 | -0.215 | 5.3 | 5.88 | 0 |
+| 5 | Tabu Kilat (`tabu_kilat`) | 35.8 | 632 | -0.172 | 15.9 | 6.06 | 0 |
 
-## 2. Slot multiverse (eksperimen)
+## 2. Slot game custom (ke-6)
 
-Aturan: game baru masuk slot ini (skor awal dari model daya tarik BGG). Dipromosikan ke Top-10 jika skornya >= game peringkat 10 dan sudah >= 5 request; dihapus jika setelah 7 hari request < 5.
+Game buatan GenAI masuk slot ini dengan skor awal dari model daya tarik (cold start). Slot dikosongkan kalau setelah 7 hari request < 5.
 
 - (kosong)
 
 ## 3. Validasi
 
-**a. Perubahan vs snapshot sebelumnya:** masuk = ['siapa_paling', 'tim_vs_tim'], keluar = ['emoji_tebak', 'tebak_kata_kunci'].
+**a. Perubahan Top-3 vs snapshot sebelumnya:** masuk = ['kuis_kilat'], keluar = ['satu_frekuensi'].
 
-**b. Backtest model:** Top-10 momentum prediksi untuk minggu 2026-11-30 cocok 80% dengan aktual, arah naik/turun benar 87% (terlewat: ['cerita_berantai', 'tim_vs_tim']; salah masuk: ['harga_pas', 'kuis_kilat']).
+**b. Backtest ranking di periode test** (2026-08-31 s/d 2026-11-23, 13 minggu): Precision@3 rata-rata **0.74** (baseline naif 0.80, acak 0,60), Spearman **+0.53** (naif +0.52).
 
 **c. Cek integritas:**
 
-- [x] Library berisi tepat 10 game
+- [x] Library berisi tepat 5 game
 - [x] Tidak ada game ganda
-- [x] Semua game Top-10 terdaftar di katalog/custom
-- [x] Slot multiverse maksimal 1
+- [x] Semua game library ada di katalog Data Engineer
+- [x] Slot custom maksimal 1 game
 - [x] Game custom aktif lolos aturan kunci
+- [x] Data Engineer: validasi data tanpa GAGAL
 
 ## 4. Aturan kunci game custom
 
 - Jumlah aturan main: 4-7
 - Peran wajib: host, peserta
-- Pemain: 2-30
+- Game dasar: salah satu dari 5 game library (engine web yang sudah ada, AI tidak menulis kode)
+- Pemain: 2-60
 - Ronde: 3-15, 10-120 detik/ronde
 - Total sesi maks 60 menit
-- Mekanik harus salah satu: quiz, truefalse, majority, estimate, open_vote
 
-## 5. Performa model tren (MAE_log (test 20 minggu terakhir))
+## 5. Model tren: Wikipedia (log views) (dipakai: Gradient Boosting (HistGB))
 
-| Model | MAE log | MAPE views | Akurasi arah | Precision@10 momentum |
+| Model | MAE valid | MAE test | Akurasi arah test | ROC-AUC test |
 |---|---|---|---|---|
-| Baseline (naive: = minggu ini) | 0.1121 | 0.1145 | 0.0 | 0.83 |
-| Baseline (rata-rata 4 minggu) | 0.1245 | 0.1268 | 0.5786 | 0.795 |
-| Ridge Regression | 0.1113 | 0.1141 | 0.5333 | 0.84 |
-| Huber Regression (robust) | 0.1071 | 0.1082 | 0.581 | 0.84 |
-| Random Forest | 0.1072 | 0.1086 | 0.5357 | 0.85 |
-| Gradient Boosting (HistGB) | 0.1052 | 0.1053 | 0.5786 | 0.845 |
-| MLP (Neural Net) | 0.1185 | 0.1229 | 0.5262 | 0.835 |
+| Baseline naif (= minggu ini) | 0.0917 | 0.1419 | 0.562 | 0.5 |
+| Baseline rata-rata 4 minggu | 0.1299 | 0.1515 | 0.608 | 0.672 |
+| Ridge Regression | 0.0963 | 0.1382 | 0.562 | 0.691 |
+| Huber Regression | 0.0921 | 0.1372 | 0.585 | 0.693 |
+| Random Forest | 0.091 | 0.1328 | 0.538 | 0.662 |
+| Gradient Boosting (HistGB) | 0.0978 | 0.1299 | 0.569 | 0.683 |
+| MLP (Neural Net) | 0.1121 | 0.1396 | 0.577 | 0.677 |
 
-## Sumber data
+## 5. Model tren: Google Trends ID (dipakai: Baseline naif (= minggu ini))
 
-- Wikipedia Pageviews API (Wikimedia), artikel per jenis game: `core/real_sources.py`
-- Google Trends Indonesia (pytrends), 1 keyword per game
-- BoardGameGeek via TidyTuesday 2022-01-25 (4.911 game party) untuk model daya tarik
+| Model | MAE valid | MAE test | Akurasi arah test | ROC-AUC test |
+|---|---|---|---|---|
+| Baseline naif (= minggu ini) | 2.376 | 2.1573 | 0.854 | 0.5 |
+| Baseline rata-rata 4 minggu | 4.7312 | 2.6491 | 0.723 | 0.707 |
+| Ridge Regression | 3.1113 | 2.6013 | 0.392 | 0.433 |
+| Huber Regression | 2.5656 | 2.1233 | 0.408 | 0.313 |
+| Random Forest | 2.4678 | 2.2608 | 0.377 | 0.688 |
+| Gradient Boosting (HistGB) | 2.6018 | 2.2855 | 0.5 | 0.654 |
+| MLP (Neural Net) | 2.4273 | 2.6296 | 0.477 | 0.356 |
+
+## Sumber data (folder `data_engineering/`)
+
+- Wikipedia Pageviews API, artikel per game: `data_engineering/catalog/sources.json`
+- Google Trends Indonesia (pytrends), 1 keyword per game, anchor `kahoot`
+- BoardGameGeek via TidyTuesday 2022-01-25 (4.312 game party) untuk model daya tarik
 - Log request in-app (mulai dari nol, disimpan di branch `data`)
-- TikTok/X tidak dipakai: tidak ada API gratis yang stabil
 
 ## 6. Riwayat update
 
-| Waktu | Verdict | Overlap | Backtest P@10 | Multiverse |
+| Waktu | Verdict | Overlap Top-3 | Backtest P@3 | Slot custom |
 |---|---|---|---|---|
-| 2026-12-07T09:38:55+00:00 | STABIL | 8 | 0.8 | - |
-| 2026-11-30T09:40:35+00:00 | STABIL | 9 | 0.8 | - |
-| 2026-11-26T12:32:48+00:00 | STABIL | 10 | 0.9 | - |
-| 2026-11-26T12:20:58+00:00 | BASELINE | 0 | 0.9 | - |
+| 2026-12-11T07:25:56+00:00 | STABIL | 2 | 0.744 | - |
+| 2026-12-11T07:16:19+00:00 | BASELINE | 0 | 0.744 | - |

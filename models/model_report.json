@@ -1,92 +1,196 @@
 {
-  "task": "Prediksi perubahan log(1+Wikipedia views) minggu depan per jenis game (data real)",
-  "best_model": "Gradient Boosting (HistGB)",
-  "selection_metric": "MAE_log (test 20 minggu terakhir)",
+  "task": "prediksi minat minggu depan per game (regresi selisih, split waktu dari Data Engineer)",
   "data_weeks": [
-    "2024-12-23",
-    "2026-11-23"
+    "2024-12-02",
+    "2026-11-30"
   ],
-  "test_from": "2026-07-13",
-  "n_series": 21,
-  "n_train": 1701,
-  "n_test": 420,
-  "google_trends_coverage": 0.714,
-  "results": [
-    {
-      "model": "Baseline (naive: = minggu ini)",
-      "MAE_log": 0.1121,
-      "MAPE_views": 0.1145,
-      "R2_log": 0.9886,
-      "Akurasi_arah": 0.0,
-      "Precision@10_momentum": 0.83
+  "n_series": 10,
+  "split_rule": "train < 2026-05-04 <= valid < 2026-08-31 <= test",
+  "signals": {
+    "wiki_log": {
+      "signal": "wiki_log",
+      "label": "Wikipedia (log views)",
+      "target": "target_wiki_log_next",
+      "n_rows": {
+        "train": 700,
+        "valid": 170,
+        "test": 130
+      },
+      "test_weeks": [
+        "2026-08-31",
+        "2026-11-23"
+      ],
+      "best_model": "Gradient Boosting (HistGB)",
+      "uses_naive": false,
+      "selection_metric": "MAE valid terkecil di antara model dengan akurasi arah valid >= 55%; kalau ga ada yang lolos dan semuanya kalah dari baseline naif di valid, pakai baseline naif",
+      "valid_mae_gain_vs_naive": -0.067,
+      "test_mae_gain_vs_naive": 0.085,
+      "targets": {
+        "mae_gain_min": 0.05,
+        "direction_acc_min": 0.55,
+        "mae_target_met": true,
+        "direction_target_met": true,
+        "roc_auc_min": 0.55,
+        "roc_auc_target_met": true
+      },
+      "results": [
+        {
+          "model": "Baseline naif (= minggu ini)",
+          "valid_mae": 0.0917,
+          "test_mae": 0.1419,
+          "valid_direction_acc": 0.524,
+          "test_direction_acc": 0.562,
+          "test_roc_auc": 0.5
+        },
+        {
+          "model": "Baseline rata-rata 4 minggu",
+          "valid_mae": 0.1299,
+          "test_mae": 0.1515,
+          "valid_direction_acc": 0.559,
+          "test_direction_acc": 0.608,
+          "test_roc_auc": 0.672
+        },
+        {
+          "model": "Ridge Regression",
+          "valid_mae": 0.0963,
+          "test_mae": 0.1382,
+          "valid_direction_acc": 0.541,
+          "test_direction_acc": 0.562,
+          "test_roc_auc": 0.691
+        },
+        {
+          "model": "Huber Regression",
+          "valid_mae": 0.0921,
+          "test_mae": 0.1372,
+          "valid_direction_acc": 0.529,
+          "test_direction_acc": 0.585,
+          "test_roc_auc": 0.693
+        },
+        {
+          "model": "Random Forest",
+          "valid_mae": 0.091,
+          "test_mae": 0.1328,
+          "valid_direction_acc": 0.529,
+          "test_direction_acc": 0.538,
+          "test_roc_auc": 0.662
+        },
+        {
+          "model": "Gradient Boosting (HistGB)",
+          "valid_mae": 0.0978,
+          "test_mae": 0.1299,
+          "valid_direction_acc": 0.559,
+          "test_direction_acc": 0.569,
+          "test_roc_auc": 0.683
+        },
+        {
+          "model": "MLP (Neural Net)",
+          "valid_mae": 0.1121,
+          "test_mae": 0.1396,
+          "valid_direction_acc": 0.535,
+          "test_direction_acc": 0.577,
+          "test_roc_auc": 0.677
+        }
+      ],
+      "feature_importance": {
+        "wiki_log_diff1": 0.04022,
+        "wiki_log_lag2": 0.03277,
+        "wiki_log": 0.0287,
+        "week_of_year": 0.02472,
+        "wiki_log_lag1": 0.02182,
+        "wiki_log_lag3": 0.01832,
+        "wiki_log_lag4": 0.01238,
+        "gtrends_lag4": 0.01097,
+        "gtrends_lag2": 0.01089,
+        "gtrends_lag1": 0.01056,
+        "gtrends_lag3": 0.00864,
+        "gtrends_roll4": 0.00846
+      }
     },
-    {
-      "model": "Baseline (rata-rata 4 minggu)",
-      "MAE_log": 0.1245,
-      "MAPE_views": 0.1268,
-      "R2_log": 0.9878,
-      "Akurasi_arah": 0.5786,
-      "Precision@10_momentum": 0.795
-    },
-    {
-      "model": "Ridge Regression",
-      "MAE_log": 0.1113,
-      "MAPE_views": 0.1141,
-      "R2_log": 0.9895,
-      "Akurasi_arah": 0.5333,
-      "Precision@10_momentum": 0.84
-    },
-    {
-      "model": "Huber Regression (robust)",
-      "MAE_log": 0.1071,
-      "MAPE_views": 0.1082,
-      "R2_log": 0.99,
-      "Akurasi_arah": 0.581,
-      "Precision@10_momentum": 0.84
-    },
-    {
-      "model": "Random Forest",
-      "MAE_log": 0.1072,
-      "MAPE_views": 0.1086,
-      "R2_log": 0.9904,
-      "Akurasi_arah": 0.5357,
-      "Precision@10_momentum": 0.85
-    },
-    {
-      "model": "Gradient Boosting (HistGB)",
-      "MAE_log": 0.1052,
-      "MAPE_views": 0.1053,
-      "R2_log": 0.9904,
-      "Akurasi_arah": 0.5786,
-      "Precision@10_momentum": 0.845
-    },
-    {
-      "model": "MLP (Neural Net)",
-      "MAE_log": 0.1185,
-      "MAPE_views": 0.1229,
-      "R2_log": 0.9885,
-      "Akurasi_arah": 0.5262,
-      "Precision@10_momentum": 0.835
+    "gtrends": {
+      "signal": "gtrends",
+      "label": "Google Trends ID",
+      "target": "target_gtrends_next",
+      "n_rows": {
+        "train": 700,
+        "valid": 170,
+        "test": 130
+      },
+      "test_weeks": [
+        "2026-08-31",
+        "2026-11-23"
+      ],
+      "best_model": "Baseline naif (= minggu ini)",
+      "uses_naive": true,
+      "selection_metric": "MAE valid terkecil di antara model dengan akurasi arah valid >= 55%; kalau ga ada yang lolos dan semuanya kalah dari baseline naif di valid, pakai baseline naif",
+      "valid_mae_gain_vs_naive": 0.0,
+      "test_mae_gain_vs_naive": 0.0,
+      "targets": {
+        "mae_gain_min": 0.05,
+        "direction_acc_min": 0.55,
+        "mae_target_met": false,
+        "direction_target_met": true,
+        "roc_auc_min": 0.55,
+        "roc_auc_target_met": false
+      },
+      "results": [
+        {
+          "model": "Baseline naif (= minggu ini)",
+          "valid_mae": 2.376,
+          "test_mae": 2.1573,
+          "valid_direction_acc": 0.771,
+          "test_direction_acc": 0.854,
+          "test_roc_auc": 0.5
+        },
+        {
+          "model": "Baseline rata-rata 4 minggu",
+          "valid_mae": 4.7312,
+          "test_mae": 2.6491,
+          "valid_direction_acc": 0.688,
+          "test_direction_acc": 0.723,
+          "test_roc_auc": 0.707
+        },
+        {
+          "model": "Ridge Regression",
+          "valid_mae": 3.1113,
+          "test_mae": 2.6013,
+          "valid_direction_acc": 0.476,
+          "test_direction_acc": 0.392,
+          "test_roc_auc": 0.433
+        },
+        {
+          "model": "Huber Regression",
+          "valid_mae": 2.5656,
+          "test_mae": 2.1233,
+          "valid_direction_acc": 0.406,
+          "test_direction_acc": 0.408,
+          "test_roc_auc": 0.313
+        },
+        {
+          "model": "Random Forest",
+          "valid_mae": 2.4678,
+          "test_mae": 2.2608,
+          "valid_direction_acc": 0.488,
+          "test_direction_acc": 0.377,
+          "test_roc_auc": 0.688
+        },
+        {
+          "model": "Gradient Boosting (HistGB)",
+          "valid_mae": 2.6018,
+          "test_mae": 2.2855,
+          "valid_direction_acc": 0.512,
+          "test_direction_acc": 0.5,
+          "test_roc_auc": 0.654
+        },
+        {
+          "model": "MLP (Neural Net)",
+          "valid_mae": 2.4273,
+          "test_mae": 2.6296,
+          "valid_direction_acc": 0.441,
+          "test_direction_acc": 0.477,
+          "test_roc_auc": 0.356
+        }
+      ],
+      "feature_importance": {}
     }
-  ],
-  "feature_importance": {
-    "mom12": 0.15566646859389438,
-    "woy_sin": 0.04835410210712696,
-    "mom4": 0.04281293215010991,
-    "vol4": 0.0069265250778379975,
-    "lv_t": 0.006614028012954609,
-    "woy_cos": 0.0022517605026952216,
-    "lv_lag2": 0.0017469936171048196,
-    "lv_lag1": 0.0010420112892109534,
-    "roll4": 0.000356334462024388,
-    "lv_lag3": 0.00021985010851823805,
-    "roll12": 0.0001594372408544098,
-    "gt_delta": 3.99863843727477e-06,
-    "has_gt": 0.0,
-    "next_ramadan": 0.0,
-    "next_august": 0.0,
-    "next_yearend": 0.0,
-    "next_school_holiday": 0.0,
-    "gt_t": -0.0017238899811751196
   }
 }

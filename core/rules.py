@@ -3,7 +3,7 @@
 Game custom hanya boleh lewat kalau:
 - punya 4-7 aturan main (masing-masing kalimat pendek)
 - mendefinisikan peran host DAN peserta
-- memakai salah satu mekanik engine yang didukung
+- memakai salah satu dari 5 game library sebagai game dasar (engine web yang sudah ada)
 - jumlah pemain, ronde, detik/ronde, dan total durasi ada dalam batas komputasi
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from .config import KEY_RULES as K
 
 TEMPLATE = {
     "name": "Nama Game",
-    "mechanic": "quiz",
+    "base_game": "kuis_kilat",
     "desc": "Deskripsi singkat 1 kalimat.",
     "roles": {"host": "Apa yang dilakukan host", "peserta": "Apa yang dilakukan peserta"},
     "rules": ["Aturan 1", "Aturan 2", "Aturan 3", "Aturan 4"],
@@ -37,8 +37,11 @@ def validate(spec: dict) -> tuple[bool, list[str], dict]:
         errs.append(f"Nama game maksimal {K['max_name_chars']} karakter.")
     s["name"] = name[: K["max_name_chars"]]
 
-    if s.get("mechanic") not in MECHANICS:
-        errs.append(f"Mekanik harus salah satu dari: {', '.join(MECHANICS)}.")
+    if s.get("base_game") not in MECHANICS and s.get("mechanic") in MECHANICS:
+        s["base_game"] = s["mechanic"]
+    if s.get("base_game") not in MECHANICS:
+        errs.append(f"Game dasar harus salah satu dari: {', '.join(MECHANICS)}.")
+    s["mechanic"] = s.get("base_game")
 
     rules = [str(r).strip() for r in (s.get("rules") or []) if str(r).strip()]
     if not K["min_rules"] <= len(rules) <= K["max_rules"]:
@@ -76,7 +79,7 @@ def validate(spec: dict) -> tuple[bool, list[str], dict]:
                "Detik per ronde")
     if rounds and sec:
         # perkiraan total: waktu jawab + 15 dtk reveal (+ waktu voting untuk open_vote)
-        extra = 15 + (sec if s.get("mechanic") == "open_vote" else 0)
+        extra = 15 + (sec if s.get("base_game") in ("satu_frekuensi", "gelombang_pikiran") else 0)
         total_min = rounds * (sec + extra) / 60
         if total_min > K["max_session_minutes"]:
             errs.append(f"Perkiraan durasi {total_min:.0f} menit melebihi batas "

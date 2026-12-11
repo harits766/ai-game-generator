@@ -1,0 +1,118 @@
+{
+  "note": "Pemetaan game ke sumber data REAL. library = game yang direkomendasikan; context = game party populer pembanding (seri tambahan buat model tren, ga masuk library).",
+  "anchor_gtrends": "kahoot",
+  "series": [
+    {
+      "game_id": "kuis_kilat",
+      "role": "library",
+      "wiki": [
+        "en:Kahoot!"
+      ],
+      "gtrends": "kahoot",
+      "bgg_analogs": [
+        "Wits & Wagers",
+        "Trivial Pursuit: Genus Edition"
+      ]
+    },
+    {
+      "game_id": "tabu_kilat",
+      "role": "library",
+      "wiki": [
+        "en:Taboo_(game)"
+      ],
+      "gtrends": "tebak kata",
+      "bgg_analogs": [
+        "Taboo",
+        "Codenames"
+      ]
+    },
+    {
+      "game_id": "satu_frekuensi",
+      "role": "library",
+      "wiki": [
+        "en:Family_Feud"
+      ],
+      "gtrends": "family 100",
+      "bgg_analogs": [
+        "Herd Mentality",
+        "Family Feud",
+        "Scattergories"
+      ]
+    },
+    {
+      "game_id": "undercover",
+      "role": "library",
+      "wiki": [
+        "en:Mafia_(party_game)",
+        "en:Werewolf_(social_deduction_game)",
+        "en:Spyfall"
+      ],
+      "gtrends": "undercover game",
+      "bgg_analogs": [
+        "Spyfall",
+        "One Night Ultimate Werewolf",
+        "The Resistance"
+      ]
+    },
+    {
+      "game_id": "gelombang_pikiran",
+      "role": "library",
+      "wiki": [
+        "en:Wavelength_(game)"
+      ],
+      "gtrends": "wavelength game",
+      "bgg_analogs": [
+        "Wavelength"
+      ]
+    },
+    {
+      "game_id": "ctx_codenames",
+      "role": "context",
+      "wiki": [
+        "en:Codenames_(board_game)"
+      ],
+      "gtrends": "codenames",
+      "bgg_analogs": [
+        "Codenames"
+      ]
+    },
+    {
+      "game_id": "ctx_among_us",
+      "role": "context",
+      "wiki": [
+        "en:Among_Us"
+      ],
+      "gtrends": "among us",
+      "bgg_analogs": []
+    },
+    {
+      "game_id": "ctx_jackbox",
+      "role": "context",
+      "wiki": [
+        "en:The_Jackbox_Party_Pack"
+      ],
+      "gtrends": "jackbox",
+      "bgg_analogs": []
+    },
+    {
+      "game_id": "ctx_pictionary",
+      "role": "context",
+      "wiki": [
+        "en:Pictionary"
+      ],
+      "gtrends": "tebak gambar",
+      "bgg_analogs": [
+        "Pictionary"
+      ]
+    },
+    {
+      "game_id": "ctx_truth_or_dare",
+      "role": "context",
+      "wiki": [
+        "en:Truth_or_dare%3F"
+      ],
+      "gtrends": "truth or dare",
+      "bgg_analogs": []
+    }
+  ]
+}

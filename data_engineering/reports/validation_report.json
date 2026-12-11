@@ -1,0 +1,179 @@
+{
+  "run_at": "2026-12-07T14:36:55+00:00",
+  "results": [
+    {
+      "cek": "katalog: game_id unik",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "katalog: semua game library ada di sources.json",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "katalog: players_min <= ideal_min <= ideal_max <= players_max",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: (game, minggu) unik",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: views >= 0",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: semua minggu hari Senin",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: cakupan minggu kuis_kilat >= 90%",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: cakupan minggu tabu_kilat >= 90%",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: cakupan minggu satu_frekuensi >= 90%",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: cakupan minggu undercover >= 90%",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: cakupan minggu gelombang_pikiran >= 90%",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "wiki: tiap minggu semua artikel lengkap",
+      "lolos": true,
+      "level": "peringatan",
+      "detail": ""
+    },
+    {
+      "cek": "gtrends: (game, minggu) unik",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "gtrends: interest_raw 0..100",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "gtrends: semua game library ada datanya",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "gtrends: keyword ga kebanyakan nol (>50% minggu)",
+      "lolos": false,
+      "level": "peringatan",
+      "detail": "{'ctx_codenames': 0.98, 'ctx_jackbox': 0.83, 'gelombang_pikiran': 1.0}"
+    },
+    {
+      "cek": "segar: minggu wiki terakhir <= 14 hari lalu",
+      "lolos": true,
+      "level": "peringatan",
+      "detail": ""
+    },
+    {
+      "cek": "segar: minggu gtrends terakhir <= 14 hari lalu",
+      "lolos": true,
+      "level": "peringatan",
+      "detail": ""
+    },
+    {
+      "cek": "bgg: id unik",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "bgg: average 1..10",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "bgg: semua analog ketemu",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "panel: (game, minggu) unik",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "panel: kolom di feature_spec ada semua",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "panel: target bukan fitur",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "panel: split urut waktu",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "bgg_appeal & game_profiles kolom fitur sama",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "bgg_appeal: fitur ga ada NaN",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "game_profiles: 1 baris per game library",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    },
+    {
+      "cek": "katalog: tiap game punya bgg_profile",
+      "lolos": true,
+      "level": "wajib",
+      "detail": ""
+    }
+  ]
+}

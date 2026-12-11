@@ -1,221 +1,98 @@
 [
   {
-    "at": "2026-11-26T12:20:58+00:00",
-    "data_week": "2026-11-16",
+    "at": "2026-12-11T07:16:19+00:00",
+    "data_week": "2026-11-30",
     "top": [
-      "tebak_angka",
-      "voting_meme",
-      "survival_kuis",
-      "harga_pas",
-      "cerita_berantai",
-      "adu_receh",
-      "fakta_hoaks",
-      "emoji_tebak",
-      "debat_kilat",
-      "tebak_kata_kunci"
+      "satu_frekuensi",
+      "undercover",
+      "gelombang_pikiran",
+      "kuis_kilat",
+      "tabu_kilat"
     ],
     "pred": {
-      "tebak_angka": 78.6,
-      "voting_meme": 74.8,
-      "survival_kuis": 70.7,
-      "harga_pas": 67.1,
-      "cerita_berantai": 67.0,
-      "adu_receh": 57.9,
-      "fakta_hoaks": 53.2,
-      "emoji_tebak": 53.1,
-      "debat_kilat": 43.3,
-      "tebak_kata_kunci": 45.9
+      "satu_frekuensi": 64.0,
+      "undercover": 45.9,
+      "gelombang_pikiran": 34.5,
+      "kuis_kilat": 33.9,
+      "tabu_kilat": 23.9
     },
     "multiverse": null,
     "compare": {
       "overlap": 0,
-      "kendall_tau": null,
+      "spearman": null,
       "masuk": [
-        "tebak_angka",
-        "voting_meme",
-        "survival_kuis",
-        "harga_pas",
-        "cerita_berantai",
-        "adu_receh",
-        "fakta_hoaks",
-        "emoji_tebak",
-        "debat_kilat",
-        "tebak_kata_kunci"
+        "satu_frekuensi",
+        "undercover",
+        "gelombang_pikiran"
       ],
       "keluar": [],
       "verdict": "BASELINE"
     },
     "backtest": {
-      "week_predicted": "2026-11-16",
-      "precision_at_10": 0.9,
-      "direction_acc": 0.857,
-      "missed": [
-        "voting_meme"
+      "weeks": 13,
+      "period": [
+        "2026-08-31",
+        "2026-11-23"
       ],
-      "false_in": [
-        "siapa_paling"
-      ]
+      "precision_at_3": 0.744,
+      "spearman": 0.531,
+      "precision_at_3_naive": 0.795,
+      "spearman_naive": 0.515,
+      "precision_at_3_random": 0.6,
+      "last_week": {
+        "week": "2026-11-23",
+        "precision_at_3": 1.0,
+        "spearman": 1.0
+      }
     },
     "integrity_ok": true,
     "model": "Gradient Boosting (HistGB)"
   },
   {
-    "at": "2026-11-26T12:32:48+00:00",
-    "data_week": "2026-11-16",
-    "top": [
-      "survival_kuis",
-      "voting_meme",
-      "harga_pas",
-      "cerita_berantai",
-      "tebak_kata_kunci",
-      "adu_receh",
-      "fakta_hoaks",
-      "tebak_angka",
-      "emoji_tebak",
-      "debat_kilat"
-    ],
-    "pred": {
-      "survival_kuis": 74.0,
-      "voting_meme": 73.9,
-      "harga_pas": 70.0,
-      "cerita_berantai": 67.6,
-      "tebak_kata_kunci": 58.6,
-      "adu_receh": 57.0,
-      "fakta_hoaks": 55.4,
-      "tebak_angka": 54.6,
-      "emoji_tebak": 50.2,
-      "debat_kilat": 45.9
-    },
-    "multiverse": null,
-    "compare": {
-      "overlap": 10,
-      "kendall_tau": 0.467,
-      "masuk": [],
-      "keluar": [],
-      "verdict": "STABIL"
-    },
-    "backtest": {
-      "week_predicted": "2026-11-16",
-      "precision_at_10": 0.9,
-      "direction_acc": 0.667,
-      "missed": [
-        "voting_meme"
-      ],
-      "false_in": [
-        "siapa_paling"
-      ]
-    },
-    "integrity_ok": true,
-    "model": "Gradient Boosting (HistGB)"
-  },
-  {
-    "at": "2026-11-30T09:40:35+00:00",
-    "data_week": "2026-11-23",
-    "top": [
-      "voting_meme",
-      "harga_pas",
-      "survival_kuis",
-      "adu_receh",
-      "tebak_angka",
-      "emoji_tebak",
-      "satu_frekuensi",
-      "cerita_berantai",
-      "tebak_kata_kunci",
-      "fakta_hoaks"
-    ],
-    "pred": {
-      "voting_meme": 81.7,
-      "harga_pas": 57.0,
-      "survival_kuis": 56.6,
-      "adu_receh": 50.8,
-      "tebak_angka": 44.5,
-      "emoji_tebak": 41.8,
-      "satu_frekuensi": 41.6,
-      "cerita_berantai": 39.0,
-      "tebak_kata_kunci": 35.9,
-      "fakta_hoaks": 34.3
-    },
-    "multiverse": null,
-    "compare": {
-      "overlap": 9,
-      "kendall_tau": 0.444,
-      "masuk": [
-        "satu_frekuensi"
-      ],
-      "keluar": [
-        "debat_kilat"
-      ],
-      "verdict": "STABIL"
-    },
-    "backtest": {
-      "week_predicted": "2026-11-23",
-      "precision_at_10": 0.8,
-      "direction_acc": 0.8,
-      "missed": [
-        "harga_pas",
-        "siapa_paling"
-      ],
-      "false_in": [
-        "fakta_hoaks",
-        "tim_vs_tim"
-      ]
-    },
-    "integrity_ok": true,
-    "model": "Gradient Boosting (HistGB)"
-  },
-  {
-    "at": "2026-12-07T09:38:55+00:00",
+    "at": "2026-12-11T07:25:56+00:00",
     "data_week": "2026-11-30",
     "top": [
-      "voting_meme",
-      "adu_receh",
-      "survival_kuis",
-      "cerita_berantai",
-      "harga_pas",
-      "fakta_hoaks",
-      "tebak_angka",
+      "undercover",
+      "gelombang_pikiran",
+      "kuis_kilat",
       "satu_frekuensi",
-      "siapa_paling",
-      "tim_vs_tim"
+      "tabu_kilat"
     ],
     "pred": {
-      "voting_meme": 87.9,
-      "adu_receh": 49.2,
-      "survival_kuis": 50.9,
-      "cerita_berantai": 50.7,
-      "harga_pas": 47.3,
-      "fakta_hoaks": 46.6,
-      "tebak_angka": 44.5,
-      "satu_frekuensi": 33.6,
-      "siapa_paling": 32.4,
-      "tim_vs_tim": 31.8
+      "undercover": 68.9,
+      "gelombang_pikiran": 51.8,
+      "kuis_kilat": 50.9,
+      "satu_frekuensi": 46.0,
+      "tabu_kilat": 35.8
     },
     "multiverse": null,
     "compare": {
-      "overlap": 8,
-      "kendall_tau": 0.429,
+      "overlap": 2,
+      "spearman": 0.4,
       "masuk": [
-        "siapa_paling",
-        "tim_vs_tim"
+        "kuis_kilat"
       ],
       "keluar": [
-        "emoji_tebak",
-        "tebak_kata_kunci"
+        "satu_frekuensi"
       ],
       "verdict": "STABIL"
     },
     "backtest": {
-      "week_predicted": "2026-11-30",
-      "precision_at_10": 0.8,
-      "direction_acc": 0.867,
-      "missed": [
-        "cerita_berantai",
-        "tim_vs_tim"
+      "weeks": 13,
+      "period": [
+        "2026-08-31",
+        "2026-11-23"
       ],
-      "false_in": [
-        "harga_pas",
-        "kuis_kilat"
-      ]
+      "precision_at_3": 0.744,
+      "spearman": 0.531,
+      "precision_at_3_naive": 0.795,
+      "spearman_naive": 0.515,
+      "precision_at_3_random": 0.6,
+      "last_week": {
+        "week": "2026-11-23",
+        "precision_at_3": 1.0,
+        "spearman": 1.0
+      }
     },
     "integrity_ok": true,
     "model": "Gradient Boosting (HistGB)"

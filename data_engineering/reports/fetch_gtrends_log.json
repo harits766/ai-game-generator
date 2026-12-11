@@ -1,0 +1,16 @@
+{
+  "run_at": "2026-12-07T14:36:54+00:00",
+  "anchor": "kahoot",
+  "keywords": {
+    "tebak kata": "gagal: TooManyRequestsError -> pakai data lama",
+    "family 100": "gagal: TooManyRequestsError -> pakai data lama",
+    "undercover game": "gagal: TooManyRequestsError -> pakai data lama",
+    "wavelength game": "gagal: TooManyRequestsError -> pakai data lama",
+    "codenames": "gagal: TooManyRequestsError -> pakai data lama",
+    "among us": "gagal: TooManyRequestsError -> pakai data lama",
+    "jackbox": "gagal: TooManyRequestsError -> pakai data lama",
+    "tebak gambar": "gagal: TooManyRequestsError -> pakai data lama",
+    "truth or dare": "gagal: TooManyRequestsError -> pakai data lama",
+    "kahoot": " -> pakai data lama"
+  }
+}

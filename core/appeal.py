@@ -1,10 +1,13 @@
-"""Model daya tarik (cold start) dari data REAL BoardGameGeek.
+"""Model daya tarik / cold start (RQ2) dari data BoardGameGeek hasil Data Engineering.
 
-Pertanyaan: dengan profil seperti ini (jumlah pemain, durasi, usia, kategori, mekanik),
-seberapa besar peluang sebuah game party jadi populer (masuk 25% teratas jumlah rating)?
-Dipakai untuk game baru/custom yang belum punya riwayat request sama sekali.
+Input : data_engineering/data/features/bgg_appeal.csv (4.312 game party BGG, fitur pemain, durasi,
+        umur, kategori, mekanik) -> target rating rata-rata (`average`, juga dilaporkan `bayes_average`).
+Skor  : game_profiles.csv (5 game library, kolom fitur sama persis) + game custom slot ke-6
+        (profil diturunkan dari game dasar + jumlah pemain/durasi custom).
 """
 from __future__ import annotations
+
+import json
 
 import joblib
 import numpy as np
@@ -12,37 +15,28 @@ import pandas as pd
 
 from .config import MODELS_DIR, ROOT
 
+FEATURES_DIR = ROOT / "data_engineering" / "data" / "features"
+BGG_PATH = FEATURES_DIR / "bgg_appeal.csv"
+PROFILES_PATH = FEATURES_DIR / "game_profiles.csv"
+SPEC_PATH = FEATURES_DIR / "feature_spec.json"
 APPEAL_PATH = MODELS_DIR / "appeal_model.joblib"
-BGG_PATH = ROOT / "data" / "real" / "bgg_party_games.csv"
-NUMERIC = ["minplayers", "maxplayers", "playingtime", "minage", "n_categories", "n_mechanics"]
+APPEAL_REPORT = MODELS_DIR / "appeal_report.json"
+TARGET = "average"
+
+
+def feature_cols() -> list[str]:
+    spec = json.loads(SPEC_PATH.read_text())["bgg_appeal.csv"]
+    bad = set(spec.get("do_not_use_as_feature", [])) | set(spec.get("target", []))
+    return [c for c in spec["numeric"] if c not in bad]
 
 
 def load_bgg() -> pd.DataFrame:
-    df = pd.read_csv(BGG_PATH)
-    df["categories"] = df["categories"].fillna("").str.split("|")
-    df["mechanics"] = df["mechanics"].fillna("").str.split("|")
-    return df
+    d = pd.read_csv(BGG_PATH)
+    return d[d["bayes_average"] > 0].reset_index(drop=True)
 
 
-def vocab(df: pd.DataFrame, n_cat: int = 20, n_mech: int = 25) -> tuple[list[str], list[str]]:
-    cats = df["categories"].explode().value_counts()
-    mechs = df["mechanics"].explode().value_counts()
-    return ([c for c in cats.index if c][:n_cat], [m for m in mechs.index if m][:n_mech])
-
-
-def featurize(df: pd.DataFrame, cats: list[str], mechs: list[str]) -> pd.DataFrame:
-    X = pd.DataFrame(index=df.index)
-    X["minplayers"] = df["minplayers"].clip(1, 10)
-    X["maxplayers"] = df["maxplayers"].clip(1, 30)
-    X["playingtime"] = df["playingtime"].clip(5, 240)
-    X["minage"] = df["minage"].clip(0, 18)
-    X["n_categories"] = df["categories"].map(lambda c: len([x for x in c if x]))
-    X["n_mechanics"] = df["mechanics"].map(lambda c: len([x for x in c if x]))
-    for c in cats:
-        X[f"cat_{c}"] = df["categories"].map(lambda v, c=c: int(c in v))
-    for m in mechs:
-        X[f"mech_{m}"] = df["mechanics"].map(lambda v, m=m: int(m in v))
-    return X
+def load_profiles() -> pd.DataFrame:
+    return pd.read_csv(PROFILES_PATH)
 
 
 _bundle = None
@@ -55,28 +49,30 @@ def _load():
     return _bundle
 
 
-def game_profile(game: dict) -> dict:
-    """Ubah spesifikasi game (katalog/custom) jadi profil ala BGG."""
-    from .real_sources import MECHANIC_TO_BGG
-    prof = MECHANIC_TO_BGG.get(game.get("mechanic", "quiz"), {"categories": ["Party Game"], "mechanics": []})
-    mechs = list(prof["mechanics"])
-    if game.get("variant") == "survival":
-        mechs.append("Player Elimination")
-    if game.get("variant") == "teams":
-        mechs.append("Team-Based Game")
-    rounds = int(game.get("rounds") or 10)
-    sec = int(game.get("seconds_per_round") or 20)
-    return {"minplayers": int(game.get("min_players", 2)), "maxplayers": int(game.get("max_players", 20)),
-            "playingtime": max(10, int(rounds * (sec + 15) / 60)), "minage": 10,
-            "categories": list(prof["categories"]), "mechanics": mechs + ["Simultaneous Action Selection"]}
+def custom_profile(spec: dict) -> pd.DataFrame:
+    """Profil game custom = profil game dasarnya, ditimpa jumlah pemain & durasi custom."""
+    prof = load_profiles().set_index("game_id")
+    base = spec.get("base_game") if spec.get("base_game") in prof.index else prof.index[0]
+    row = prof.loc[[base]].copy()
+    if spec.get("max_players"):
+        row["maxplayers"] = int(spec["max_players"])
+    if spec.get("rounds") and spec.get("seconds_per_round"):
+        row["playingtime"] = max(5, int(int(spec["rounds"]) * (int(spec["seconds_per_round"]) + 15) / 60))
+    return row.reset_index()
+
+
+def predict_rating(df: pd.DataFrame) -> np.ndarray:
+    b = _load()
+    return b["model"].predict(df[b["features"]].fillna(0))
 
 
 def appeal_score(game: dict) -> float:
-    """Probabilitas (0-1) game dengan profil ini populer, menurut model BGG."""
+    """Prediksi rating (skala BGG 1-10) game library / custom. 0 kalau model belum ada."""
     try:
-        b = _load()
+        if game.get("custom"):
+            return float(predict_rating(custom_profile(game))[0])
+        prof = load_profiles()
+        row = prof[prof["game_id"] == game.get("id", game.get("game_id"))]
+        return float(predict_rating(row)[0]) if len(row) else 0.0
     except Exception:
-        return 0.5
-    row = pd.DataFrame([game_profile(game)])
-    X = featurize(row, b["cats"], b["mechs"])[b["features"]]
-    return float(np.clip(b["model"].predict_proba(X)[0, 1], 0, 1))
+        return 0.0
