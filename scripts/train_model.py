@@ -1,13 +1,12 @@
-"""Eksperimen >= 3 model untuk memprediksi minat publik minggu depan (data REAL).
+"""Latih model tren (RQ1) di trend_panel.csv dari Data Engineering.
 
-Data  : Wikipedia pageviews mingguan + Google Trends Indonesia per jenis game.
-Target: perubahan log(1 + views) minggu depan (delta). Prediksi level = level sekarang + delta.
-        Memprediksi delta lebih jujur untuk data web yang mirip random walk: baseline naive = delta 0.
-Split : berbasis waktu, 20 minggu terakhir = test (tanpa shuffle).
-Metrik: MAE (log, ~ error relatif), MAPE (views), akurasi arah (naik/turun),
-        Precision@10 ranking momentum (dipakai untuk Top-10 library).
+Untuk tiap sinyal (Wikipedia log views, Google Trends ID):
+  2 baseline (naif = minggu ini, rata-rata 4 minggu) + 5 model (Ridge, Huber, Random Forest,
+  HistGradientBoosting, MLP). Model dipilih dari MAE di VALID, lalu dilatih ulang di train+valid
+  dan dinilai SEKALI di TEST. Target mentor: MAE >= 5% lebih baik dari baseline naif dan
+  akurasi arah (naik/turun) > 55%.
 
-Jalankan: python scripts/train_model.py
+    python scripts/train_model.py
 """
 from __future__ import annotations
 
@@ -20,102 +19,141 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import HuberRegressor, Ridge
-from sklearn.metrics import mean_absolute_error, r2_score
+from sklearn.metrics import mean_absolute_error, roc_auc_score
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core.catalog import GAME_BY_ID  # noqa: E402
-from core.config import MODEL_PATH, MODEL_REPORT, PROCESSED_DIR, TOP_N  # noqa: E402
-from core.trend_model import FEATURES, TARGET, build_panel  # noqa: E402
+from core.config import MODEL_PATH, MODEL_REPORT, MODELS_DIR  # noqa: E402
+from core.trend_model import SIGNALS, X, feature_cols, load_panel, training_frame  # noqa: E402
 
-TEST_WEEKS = 20
-SEED = 42
+TARGET_MAE_GAIN = 0.05
+TARGET_DIRECTION = 0.55
+TARGET_AUC = 0.55
 
 
-def candidate_models() -> dict:
+def candidates() -> dict:
     return {
-        "Ridge Regression": make_pipeline(StandardScaler(), Ridge(alpha=10.0)),
-        "Huber Regression (robust)": make_pipeline(StandardScaler(), HuberRegressor(alpha=1.0, max_iter=2000)),
-        "Random Forest": RandomForestRegressor(n_estimators=300, min_samples_leaf=10, max_features=0.5,
-                                               n_jobs=-1, random_state=SEED),
-        "Gradient Boosting (HistGB)": HistGradientBoostingRegressor(
-            loss="absolute_error", max_iter=200, learning_rate=0.03, max_depth=3, l2_regularization=1.0,
-            random_state=SEED),
-        "MLP (Neural Net)": make_pipeline(StandardScaler(), MLPRegressor(
-            hidden_layer_sizes=(32, 16), alpha=1e-2, max_iter=2000, early_stopping=True, random_state=SEED)),
+        "Ridge Regression": make_pipeline(StandardScaler(), Ridge(alpha=3.0)),
+        "Huber Regression": make_pipeline(StandardScaler(), HuberRegressor(alpha=1e-3, max_iter=2000)),
+        "Random Forest": RandomForestRegressor(n_estimators=300, min_samples_leaf=5, max_features=0.5,
+                                               random_state=42, n_jobs=-1),
+        "Gradient Boosting (HistGB)": HistGradientBoostingRegressor(max_iter=250, learning_rate=0.05,
+                                                                    max_leaf_nodes=15, min_samples_leaf=15,
+                                                                    l2_regularization=1.0, random_state=42),
+        "MLP (Neural Net)": make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=(32, 16), alpha=1e-2,
+                                                                         max_iter=2000, early_stopping=True,
+                                                                         random_state=42)),
     }
 
 
-def momentum_p10(df: pd.DataFrame, pred_col: str) -> float:
-    """Top-10 game (katalog) dengan momentum tertinggi: prediksi vs aktual."""
-    d = df[df["game_id"].isin(GAME_BY_ID)]
-    scores = []
-    for _, wk in d.groupby("week"):
-        if len(wk) < TOP_N + 1:
-            continue
-        act = set(wk.assign(m=wk[TARGET] - wk["roll12"]).nlargest(TOP_N, "m")["game_id"])
-        pr = set(wk.assign(m=wk[pred_col] - wk["roll12"]).nlargest(TOP_N, "m")["game_id"])
-        scores.append(len(act & pr) / TOP_N)
-    return float(np.mean(scores)) if scores else float("nan")
+def score(df: pd.DataFrame, cur: str, pred: np.ndarray, up_col: str) -> dict:
+    true = df[SIGNALS[cur]["target"]].to_numpy()
+    mae = mean_absolute_error(true, pred)
+    pred_up = (pred - df[cur].to_numpy()) > 0
+    actual_up = df[up_col].astype(int).to_numpy() == 1
+    delta = pred - df[cur].to_numpy()
+    try:
+        auc = roc_auc_score(actual_up, delta) if len(set(actual_up)) > 1 and np.ptp(delta) > 0 else 0.5
+    except ValueError:
+        auc = 0.5
+    return {"mae": round(float(mae), 4), "direction_acc": round(float(np.mean(pred_up == actual_up)), 3),
+            "roc_auc": round(float(auc), 3)}
 
 
-def evaluate(name: str, test: pd.DataFrame, p: np.ndarray) -> dict:
-    y = test[TARGET].values
-    views, pviews = np.expm1(y), np.expm1(p)
-    mape = float(np.mean(np.abs(pviews - views) / np.maximum(views, 1)))
-    direction = float(np.mean(np.sign(p - test["lv_t"].values) == np.sign(y - test["lv_t"].values)))
-    return {"model": name, "MAE_log": round(float(mean_absolute_error(y, p)), 4),
-            "MAPE_views": round(mape, 4), "R2_log": round(float(r2_score(y, p)), 4),
-            "Akurasi_arah": round(direction, 4),
-            "Precision@10_momentum": round(momentum_p10(test.assign(_p=p), "_p"), 4)}
+def train_signal(panel: pd.DataFrame, sig: str) -> tuple[dict, object, object]:
+    meta = SIGNALS[sig]
+    d = training_frame(panel, sig)
+    tr, va, te = (d[d["split"] == s] for s in ("train", "valid", "test"))
+    trva = pd.concat([tr, va])
+    rows = []
+    # baseline: naif (minggu depan = minggu ini) & rata-rata 4 minggu
+    for name, ev, col in [("Baseline naif (= minggu ini)", None, sig), ("Baseline rata-rata 4 minggu", None, meta["roll"])]:
+        v = score(va, sig, va[col].fillna(va[sig]).to_numpy(), meta["up"])
+        t = score(te, sig, te[col].fillna(te[sig]).to_numpy(), meta["up"])
+        rows.append({"model": name, "valid_mae": v["mae"], "test_mae": t["mae"],
+                     "valid_direction_acc": v["direction_acc"], "test_direction_acc": t["direction_acc"],
+                     "test_roc_auc": t["roc_auc"]})
+    fitted = {}
+    for name, m in candidates().items():
+        m.fit(X(tr), tr["delta"])
+        v = score(va, sig, va[sig].to_numpy() + m.predict(X(va)), meta["up"])
+        m2 = candidates()[name]
+        m2.fit(X(trva), trva["delta"])
+        t = score(te, sig, te[sig].to_numpy() + m2.predict(X(te)), meta["up"])
+        fitted[name] = m2
+        rows.append({"model": name, "valid_mae": v["mae"], "test_mae": t["mae"],
+                     "valid_direction_acc": v["direction_acc"], "test_direction_acc": t["direction_acc"],
+                     "test_roc_auc": t["roc_auc"]})
+    res = pd.DataFrame(rows)
+    models_only = res[~res["model"].str.startswith("Baseline")]
+    # Aturan pilih (dinilai di VALID, bukan test): ranking library butuh ARAH (naik/turun), dan baseline
+    # naif ga bisa nebak arah. Jadi: MAE valid terkecil di antara model yang akurasi arah valid >= target.
+    # Kalau ga ada yang lolos arah, ambil MAE valid terkecil, dan kalau itu pun kalah dari baseline naif,
+    # produksi pakai baseline naif (selisih = 0).
+    naive = res.iloc[0]
+    ok_dir = models_only[models_only["valid_direction_acc"] >= TARGET_DIRECTION]
+    best = (ok_dir if len(ok_dir) else models_only).sort_values("valid_mae").iloc[0]
+    use_naive = bool(not len(ok_dir) and best["valid_mae"] >= naive["valid_mae"])
+    if use_naive:
+        best = naive
+    gain = 1 - best["test_mae"] / naive["test_mae"] if naive["test_mae"] else 0.0
+    # model produksi: dilatih ulang di SEMUA baris berlabel
+    eval_model = None if use_naive else fitted[best["model"]]   # dilatih train+valid, buat backtest jujur di test
+    if use_naive:
+        final, imp = None, {}
+    else:
+        final = candidates()[best["model"]]
+        final.fit(X(d), d["delta"])
+        imp = _importance(final, d, sig)
+    report = {
+        "signal": sig, "label": meta["label"], "target": meta["target"],
+        "n_rows": {"train": len(tr), "valid": len(va), "test": len(te)},
+        "test_weeks": [str(te["week_start"].min().date()), str(te["week_start"].max().date())] if len(te) else [],
+        "best_model": best["model"], "uses_naive": use_naive,
+        "selection_metric": f"MAE valid terkecil di antara model dengan akurasi arah valid >= {TARGET_DIRECTION:.0%}; "
+                            "kalau ga ada yang lolos dan semuanya kalah dari baseline naif di valid, pakai baseline naif",
+        "valid_mae_gain_vs_naive": round(float(1 - best["valid_mae"] / naive["valid_mae"]), 3) if naive["valid_mae"] else 0.0,
+        "test_mae_gain_vs_naive": round(float(gain), 3),
+        "targets": {"mae_gain_min": TARGET_MAE_GAIN, "direction_acc_min": TARGET_DIRECTION,
+                    "mae_target_met": bool(gain >= TARGET_MAE_GAIN),
+                    "direction_target_met": bool(best["test_direction_acc"] > TARGET_DIRECTION),
+                    "roc_auc_min": TARGET_AUC, "roc_auc_target_met": bool(best["test_roc_auc"] > TARGET_AUC)},
+        "results": res.to_dict("records"),
+        "feature_importance": imp,
+    }
+    return report, final, eval_model
+
+
+def _importance(model, d: pd.DataFrame, sig: str) -> dict:
+    from sklearn.inspection import permutation_importance
+    sample = d.tail(min(len(d), 400))
+    r = permutation_importance(model, X(sample), sample["delta"], n_repeats=5, random_state=42,
+                               scoring="neg_mean_absolute_error")
+    s = pd.Series(r.importances_mean, index=feature_cols()).sort_values(ascending=False)
+    return {k: round(float(v), 5) for k, v in s.head(12).items()}
 
 
 def main() -> dict:
-    panel = build_panel()
-    PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
-    panel.to_csv(PROCESSED_DIR / "trend_panel.csv", index=False)
-    data = panel.dropna(subset=[TARGET])
-    weeks = sorted(data["week"].unique())
-    cut = weeks[-TEST_WEEKS]
-    train, test = data[data["week"] < cut], data[data["week"] >= cut]
-
-    results = [evaluate("Baseline (naive: = minggu ini)", test, test["lv_t"].values),
-               evaluate("Baseline (rata-rata 4 minggu)", test, test["roll4"].values)]
-    fitted = {}
-    for name, m in candidate_models().items():
-        m.fit(train[FEATURES], train[TARGET] - train["lv_t"])
-        p = test["lv_t"].values + m.predict(test[FEATURES])
-        results.append(evaluate(name, test, p))
-        fitted[name] = m
-        r = results[-1]
-        print(f"{name:28s} MAE_log={r['MAE_log']:.4f} arah={r['Akurasi_arah']:.3f} P@10={r['Precision@10_momentum']:.3f}")
-    best = min((r for r in results if r["model"] in fitted), key=lambda r: r["MAE_log"])["model"]
-    final = candidate_models()[best].fit(data[FEATURES], data[TARGET] - data["lv_t"])
-
-    if hasattr(fitted[best], "feature_importances_"):
-        imp = dict(zip(FEATURES, map(float, fitted[best].feature_importances_)))
-    else:
-        from sklearn.inspection import permutation_importance
-        pi = permutation_importance(fitted[best], test[FEATURES], test[TARGET] - test["lv_t"], n_repeats=5,
-                                    random_state=SEED)
-        imp = dict(zip(FEATURES, map(float, pi.importances_mean)))
-
-    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump({"model": final, "features": FEATURES, "name": best, "target": "delta"}, MODEL_PATH, compress=3)
-    report = {
-        "task": "Prediksi perubahan log(1+Wikipedia views) minggu depan per jenis game (data real)",
-        "best_model": best, "selection_metric": f"MAE_log (test {TEST_WEEKS} minggu terakhir)",
-        "data_weeks": [str(weeks[0])[:10], str(weeks[-1])[:10]], "test_from": str(cut)[:10],
-        "n_series": int(data["game_id"].nunique()), "n_train": int(len(train)), "n_test": int(len(test)),
-        "google_trends_coverage": round(float(data["has_gt"].mean()), 3),
-        "results": results,
-        "feature_importance": dict(sorted(imp.items(), key=lambda kv: -kv[1])),
-    }
-    MODEL_REPORT.write_text(json.dumps(report, indent=2))
-    print("BEST:", best)
-    return report
+    panel = load_panel()
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
+    reports, models, eval_models = {}, {}, {}
+    for sig in SIGNALS:
+        rep, m, em = train_signal(panel, sig)
+        reports[sig], models[sig], eval_models[sig] = rep, m, em
+        row = next(r for r in rep["results"] if r["model"] == rep["best_model"])
+        print(f"[{sig}] dipakai: {rep['best_model']} · gain MAE test vs naif {rep['test_mae_gain_vs_naive']:+.1%}"
+              f" · arah {row['test_direction_acc']} · ROC-AUC {row['test_roc_auc']}")
+    data_weeks = [str(panel["week_start"].min().date()), str(panel["week_start"].max().date())]
+    bundle = {"models": models, "eval_models": eval_models, "features": feature_cols(), "target": "delta",
+              "data_weeks": data_weeks}
+    joblib.dump(bundle, MODEL_PATH)
+    out = {"task": "prediksi minat minggu depan per game (regresi selisih, split waktu dari Data Engineer)",
+           "data_weeks": data_weeks, "n_series": int(panel["game_id"].nunique()),
+           "split_rule": "train < 2026-05-04 <= valid < 2026-08-31 <= test", "signals": reports}
+    MODEL_REPORT.write_text(json.dumps(out, indent=2, ensure_ascii=False))
+    return out
 
 
 if __name__ == "__main__":

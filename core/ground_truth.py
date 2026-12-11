@@ -1,10 +1,11 @@
-"""Satu dokumen GROUND TRUTH: sumber kebenaran isi library game.
+"""Satu dokumen GROUND TRUTH: sumber kebenaran isi & urutan library 5 game (+1 slot custom).
 
 Setiap update:
-1. refresh library (skor = tren real + daya tarik BGG + request in-app)
-2. bandingkan Top-10 baru dengan snapshot sebelumnya -> overlap, korelasi ranking, masuk/keluar
-3. backtest: Top-10 momentum prediksi model vs aktual pada minggu terakhir yang sudah lengkap
-4. cek integritas (jumlah game, slot multiverse, aturan kunci)
+1. refresh library (skor = model tren + model daya tarik + request in-app)
+2. bandingkan urutan baru dengan snapshot sebelumnya -> overlap Top-3, korelasi Spearman, naik/turun
+3. backtest ranking di periode TEST: urutan momentum prediksi model vs aktual -> Precision@3 & Spearman,
+   dibanding baseline naif (momentum minggu ini dianggap berlanjut) dan acak (P@3 = 0,6)
+4. cek integritas (5 game library, slot custom <= 1, aturan kunci, data DE lolos validasi)
 5. tulis ulang docs/GROUND_TRUTH.md + tambah riwayat di docs/ground_truth_history.json
 """
 from __future__ import annotations
@@ -12,16 +13,19 @@ from __future__ import annotations
 import json
 from datetime import datetime, timezone
 
+import joblib
 import numpy as np
 import pandas as pd
-from scipy.stats import kendalltau
+from scipy.stats import spearmanr
 
 from . import library
-from .catalog import get_game
-from .config import (GROUND_TRUTH_HISTORY, GROUND_TRUTH_MD, KEY_RULES, MODEL_REPORT,
-                     MULTIVERSE_GRACE_DAYS, MULTIVERSE_MIN_REQUESTS, MULTIVERSE_SLOTS, TOP_N,
+from .catalog import GAME_BY_ID, get_game
+from .config import (GROUND_TRUTH_HISTORY, GROUND_TRUTH_MD, KEY_RULES, MODEL_PATH, MODEL_REPORT,
+                     MULTIVERSE_GRACE_DAYS, MULTIVERSE_MIN_REQUESTS, ROOT, TOP_K_STABLE, TOP_N,
                      TOP10_STABLE_OVERLAP)
-from .trend_model import FEATURES, TARGET, build_panel
+from .trend_model import X, load_panel
+
+VALIDATION_REPORT = ROOT / "data_engineering" / "reports" / "validation_report.json"
 
 
 def load_history() -> list[dict]:
@@ -33,55 +37,75 @@ def load_history() -> list[dict]:
     return []
 
 
-def backtest_last_week() -> dict:
-    """Prediksi momentum minggu terakhir yang sudah ada datanya, dibanding aktual (game katalog)."""
-    from .catalog import GAME_BY_ID
-    panel = build_panel()
-    data = panel[panel[TARGET].notna() & panel["game_id"].isin(GAME_BY_ID)]
-    wk = data["week"].max()
-    cur = data[data["week"] == wk].copy()
-    b = library._model()
-    d = b["model"].predict(cur[FEATURES])
-    cur["pred"] = cur["lv_t"] + d if b.get("target") == "delta" else d
-    k = min(TOP_N, len(cur) - 1)
-    pred_top = set(cur.assign(m=cur["pred"] - cur["roll12"]).nlargest(k, "m")["game_id"])
-    act_top = set(cur.assign(m=cur[TARGET] - cur["roll12"]).nlargest(k, "m")["game_id"])
-    arah = float(np.mean(np.sign(cur["pred"] - cur["lv_t"]) == np.sign(cur[TARGET] - cur["lv_t"])))
-    return {"week_predicted": str((wk + pd.Timedelta(weeks=1)).date()),
-            "precision_at_10": len(pred_top & act_top) / k, "direction_acc": round(arah, 3),
-            "missed": sorted(act_top - pred_top), "false_in": sorted(pred_top - act_top)}
+def _rank_metrics(pred: pd.Series, actual: pd.Series, k: int = TOP_K_STABLE) -> tuple[float, float]:
+    top_p = set(pred.nlargest(k).index)
+    top_a = set(actual.nlargest(k).index)
+    rho = spearmanr(pred, actual).statistic if pred.nunique() > 1 and actual.nunique() > 1 else 0.0
+    return len(top_p & top_a) / k, (0.0 if np.isnan(rho) else float(rho))
+
+
+def backtest(panel: pd.DataFrame | None = None) -> dict:
+    """Ranking 5 game per minggu di periode TEST (model dilatih train+valid, ga lihat test)."""
+    panel = load_panel() if panel is None else panel
+    b = joblib.load(MODEL_PATH)
+    m = (b.get("eval_models") or {}).get("wiki_log")
+    d = panel[(panel["role"] == "library") & (panel["split"] == "test")].dropna(
+        subset=["target_wiki_log_next", "wiki_log_lag4"]).copy()
+    if d.empty:
+        return {"weeks": 0}
+    d["pred_next"] = d["wiki_log"] + (m.predict(X(d)) if m is not None else 0.0)
+    d["mom_pred"] = d["pred_next"] - d["wiki_log_roll4"]
+    d["mom_naive"] = d["wiki_log"] - d["wiki_log_roll4"]
+    d["mom_actual"] = d["target_wiki_log_next"] - d["wiki_log_roll4"]
+    rows = []
+    for wk, g in d.groupby("week_start"):
+        g = g.set_index("game_id")
+        p3, rho = _rank_metrics(g["mom_pred"], g["mom_actual"])
+        n3, nrho = _rank_metrics(g["mom_naive"], g["mom_actual"])
+        rows.append({"week": str(wk.date()), "p3": p3, "rho": rho, "p3_naive": n3, "rho_naive": nrho})
+    r = pd.DataFrame(rows)
+    last = r.iloc[-1]
+    return {"weeks": int(len(r)), "period": [r["week"].min(), r["week"].max()],
+            "precision_at_3": round(float(r["p3"].mean()), 3), "spearman": round(float(r["rho"].mean()), 3),
+            "precision_at_3_naive": round(float(r["p3_naive"].mean()), 3),
+            "spearman_naive": round(float(r["rho_naive"].mean()), 3), "precision_at_3_random": 0.6,
+            "last_week": {"week": last["week"], "precision_at_3": float(last["p3"]), "spearman": round(float(last["rho"]), 3)}}
 
 
 def compare(prev: list[str], new: list[str]) -> dict:
-    inter = [g for g in new if g in prev]
-    tau = None
-    if len(inter) >= 3:
-        tau, _ = kendalltau([prev.index(g) for g in inter], [new.index(g) for g in inter])
-        tau = None if np.isnan(tau) else round(float(tau), 3)
-    overlap = len(inter)
+    """Bandingkan urutan library sekarang dengan snapshot sebelumnya (Top-3 + Spearman seluruh urutan)."""
+    k = TOP_K_STABLE
+    overlap = len(set(prev[:k]) & set(new[:k])) if prev else 0
+    rho = None
+    common = [g for g in new if g in prev]
+    if len(common) >= 3:
+        r = spearmanr([prev.index(g) for g in common], [new.index(g) for g in common]).statistic
+        rho = None if np.isnan(r) else round(float(r), 3)
     if not prev:
         verdict = "BASELINE"
     elif overlap >= TOP10_STABLE_OVERLAP:
         verdict = "STABIL"
     else:
         verdict = "BERUBAH"
-    return {"overlap": overlap, "kendall_tau": tau, "masuk": [g for g in new if g not in prev],
-            "keluar": [g for g in prev if g not in new], "verdict": verdict}
+    return {"overlap": overlap, "spearman": rho, "masuk": [g for g in new[:k] if g not in prev[:k]],
+            "keluar": [g for g in prev[:k] if g not in new[:k]], "verdict": verdict}
 
 
 def integrity(state: dict) -> list[dict]:
-    checks = []
-    top = state.get("top", [])
-    checks.append({"cek": f"Library berisi tepat {TOP_N} game", "ok": len(top) == TOP_N})
-    checks.append({"cek": "Tidak ada game ganda", "ok": len(set(top)) == len(top)})
-    checks.append({"cek": "Semua game Top-10 terdaftar di katalog/custom",
-                   "ok": all(get_game(g, state.get("custom_games")) for g in top)})
-    checks.append({"cek": f"Slot multiverse maksimal {MULTIVERSE_SLOTS}",
-                   "ok": state.get("multiverse") is None or isinstance(state["multiverse"], dict)})
     from .rules import validate
-    customs_ok = all(validate(g)[0] for g in state.get("custom_games", {}).values()
-                     if g.get("status") in ("multiverse", "promoted"))
-    checks.append({"cek": "Game custom aktif lolos aturan kunci", "ok": customs_ok})
+    top = state.get("top", [])
+    checks = [
+        {"cek": f"Library berisi tepat {TOP_N} game", "ok": len(top) == TOP_N},
+        {"cek": "Tidak ada game ganda", "ok": len(set(top)) == len(top)},
+        {"cek": "Semua game library ada di katalog Data Engineer", "ok": all(g in GAME_BY_ID for g in top)},
+        {"cek": "Slot custom maksimal 1 game", "ok": state.get("multiverse") is None or isinstance(state["multiverse"], dict)},
+        {"cek": "Game custom aktif lolos aturan kunci",
+         "ok": all(validate(g)[0] for g in state.get("custom_games", {}).values() if g.get("status") == "multiverse")},
+    ]
+    if VALIDATION_REPORT.exists():
+        v = json.loads(VALIDATION_REPORT.read_text())
+        fail = [r["cek"] for r in v.get("results", []) if not r.get("lolos") and r.get("level") == "wajib"]
+        checks.append({"cek": "Data Engineer: validasi data tanpa GAGAL", "ok": not fail})
     return checks
 
 
@@ -89,103 +113,97 @@ def update_ground_truth() -> dict:
     hist = load_history()
     prev = hist[-1]["top"] if hist else []
     state = library.refresh_library()
-    pred = library.compute_scores().set_index("game_id")
+    sc = library.compute_scores().set_index("game_id")
     cmp = compare(prev, state["top"])
-    bt = backtest_last_week()
+    bt = backtest()
     checks = integrity(state)
     report = json.loads(MODEL_REPORT.read_text()) if MODEL_REPORT.exists() else {}
     snap = {
         "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "data_week": str(pd.to_datetime(pred["week"]).max().date()) if len(pred) else None,
+        "data_week": str(sc["week_start"].dropna().max()) if "week_start" in sc else None,
         "top": state["top"],
-        "pred": {g: round(float(pred.loc[g, "pred"]), 2) for g in state["top"] if g in pred.index},
+        "pred": {g: round(float(sc.loc[g, "pred"]), 2) for g in state["top"] if g in sc.index},
         "multiverse": state.get("multiverse"),
         "compare": cmp, "backtest": bt,
         "integrity_ok": all(c["ok"] for c in checks),
-        "model": report.get("best_model"),
+        "model": (report.get("signals", {}).get("wiki_log") or {}).get("best_model"),
     }
     hist.append(snap)
     GROUND_TRUTH_HISTORY.parent.mkdir(parents=True, exist_ok=True)
     GROUND_TRUTH_HISTORY.write_text(json.dumps(hist[-100:], indent=2, default=str))
-    GROUND_TRUTH_MD.write_text(render_md(state, pred, snap, checks, report, hist))
+    GROUND_TRUTH_MD.write_text(render_md(state, sc, snap, checks, report, hist))
     return snap
 
 
-def render_md(state, pred, snap, checks, report, hist) -> str:
+def render_md(state, sc, snap, checks, report, hist) -> str:
     cg = state.get("custom_games", {})
+    c, bt = snap["compare"], snap["backtest"]
+
+    def f(v, fmt):
+        return "-" if v is None or pd.isna(v) else format(v, fmt)
     L = ["# GROUND TRUTH: Library Game AI Game Generator", "",
-         "> Dokumen ini di-generate otomatis oleh `core/ground_truth.py`. Jangan edit manual;",
+         "> Di-generate otomatis oleh `core/ground_truth.py`. Jangan edit manual;",
          "> jalankan `python scripts/update_ground_truth.py` atau tombol **Update Ground Truth** di app.", "",
          f"- Diperbarui: **{snap['at']}**",
          f"- Minggu data terakhir: **{snap['data_week']}**",
-         f"- Model prediksi: **{snap['model']}**",
-         f"- Status Top-{TOP_N}: **{snap['compare']['verdict']}** "
-         f"(overlap {snap['compare']['overlap']}/{TOP_N} dengan versi sebelumnya, "
-         f"Kendall tau = {snap['compare']['kendall_tau']})",
+         f"- Model tren dipakai: **{snap['model']}**",
+         f"- Status Top-{TOP_K_STABLE}: **{c['verdict']}** (overlap {c['overlap']}/{TOP_K_STABLE} dengan versi "
+         f"sebelumnya, Spearman urutan = {c['spearman']})",
          f"- Integritas: **{'LULUS' if snap['integrity_ok'] else 'GAGAL'}**", "",
-         f"## 1. Library aktif (Top-{TOP_N})", "",
-         f"Skor = (1 - w) x [0,65 x tren real + 0,35 x daya tarik BGG] + w x request in-app, "
-         f"w = {float(pred['w_req'].iloc[0]):.2f} (naik otomatis seiring data request in-app bertambah).", "",
-         "| # | Game | Mekanik | Skor | Wikipedia views/minggu | Momentum | Google Trends ID | Daya tarik BGG | Request in-app 28 hari |",
-         "|---|---|---|---|---|---|---|---|---|"]
+         f"## 1. Library ({TOP_N} game, urut skor)", "",
+         f"Skor = (1 - w) x [0,65 x tren + 0,35 x daya tarik] + w x request in-app, "
+         f"w = {float(sc['w_req'].iloc[0]):.2f} (naik otomatis seiring request in-app).", "",
+         "| # | Game | Skor | Wikipedia views/minggu | Momentum Wikipedia (prediksi) | Google Trends ID | Prediksi rating BGG | Request 28 hari |",
+         "|---|---|---|---|---|---|---|---|"]
     for i, gid in enumerate(state["top"], 1):
-        g = get_game(gid, cg) or {"name": gid, "mechanic": "?"}
-        r = pred.loc[gid] if gid in pred.index else None
-        def f(v, fmt):
-            return "-" if v is None or pd.isna(v) else format(v, fmt)
-        L.append(f"| {i} | {g['name']} (`{gid}`) | {g['mechanic']} | {f(r['pred'], '.1f')} | "
-                 f"{f(r['views_t'], ',.0f')} | {f(r['momentum'], '+.3f')} | {f(r['google_trends'], '.0f')} | "
-                 f"{f(r['appeal'], '.2f')} | {int(r['req_28d'])} |"
-                 if r is not None else f"| {i} | {g['name']} | {g['mechanic']} | - | - | - | - | - | - |")
+        g = get_game(gid, cg) or {"name": gid}
+        r = sc.loc[gid] if gid in sc.index else None
+        if r is None:
+            L.append(f"| {i} | {g['name']} | - | - | - | - | - | - |")
+            continue
+        L.append(f"| {i} | {g['name']} (`{gid}`) | {f(r['pred'], '.1f')} | {f(r['wiki_views'], ',.0f')} | "
+                 f"{f(r['wiki_momentum'], '+.3f')} | {f(r['gtrends'], '.1f')} | {f(r['appeal_pred'], '.2f')} | "
+                 f"{int(r['req_28d'])} |")
     mv = state.get("multiverse")
-    L += ["", "## 2. Slot multiverse (eksperimen)", "",
-          f"Aturan: game baru masuk slot ini (skor awal dari model daya tarik BGG). Dipromosikan ke Top-{TOP_N} jika skornya >= game "
-          f"peringkat {TOP_N} dan sudah >= {MULTIVERSE_MIN_REQUESTS} request; dihapus jika setelah "
-          f"{MULTIVERSE_GRACE_DAYS} hari request < {MULTIVERSE_MIN_REQUESTS}.", ""]
-    if mv:
-        L.append(f"- **{mv['name']}** (`{mv['id']}`): {mv.get('requests', 0)} request, "
-                 f"skor {mv.get('pred', 0)}, umur {mv.get('age_days', 0)} hari")
-    else:
-        L.append("- (kosong)")
+    L += ["", "## 2. Slot game custom (ke-6)", "",
+          f"Game buatan GenAI masuk slot ini dengan skor awal dari model daya tarik (cold start). Slot dikosongkan "
+          f"kalau setelah {MULTIVERSE_GRACE_DAYS} hari request < {MULTIVERSE_MIN_REQUESTS}.", ""]
+    L.append(f"- **{mv['name']}** (`{mv['id']}`): {mv.get('requests', 0)} request, skor {mv.get('pred', 0)}, "
+             f"umur {mv.get('age_days', 0)} hari" if mv else "- (kosong)")
     if state.get("queue"):
         L.append(f"- Antrian: {', '.join(cg[q]['name'] for q in state['queue'] if q in cg)}")
     L += ["", "## 3. Validasi", "",
-          f"**a. Perubahan vs snapshot sebelumnya:** masuk = {snap['compare']['masuk'] or '-'}, "
-          f"keluar = {snap['compare']['keluar'] or '-'}.", "",
-          f"**b. Backtest model:** Top-{TOP_N} momentum prediksi untuk minggu {snap['backtest']['week_predicted']} "
-          f"cocok {snap['backtest']['precision_at_10']*100:.0f}% dengan aktual, arah naik/turun benar "
-          f"{snap['backtest'].get('direction_acc', 0)*100:.0f}% "
-          f"(terlewat: {snap['backtest']['missed'] or '-'}; salah masuk: {snap['backtest']['false_in'] or '-'}).", "",
-          "**c. Cek integritas:**", ""]
-    L += [f"- [{'x' if c['ok'] else ' '}] {c['cek']}" for c in checks]
-    L += ["", "## 4. Aturan kunci game custom", ""]
-    L += [f"- Jumlah aturan main: {KEY_RULES['min_rules']}-{KEY_RULES['max_rules']}",
+          f"**a. Perubahan Top-{TOP_K_STABLE} vs snapshot sebelumnya:** masuk = {c['masuk'] or '-'}, keluar = {c['keluar'] or '-'}.", ""]
+    if bt.get("weeks"):
+        L += [f"**b. Backtest ranking di periode test** ({bt['period'][0]} s/d {bt['period'][1]}, {bt['weeks']} minggu): "
+              f"Precision@3 rata-rata **{bt['precision_at_3']:.2f}** (baseline naif {bt['precision_at_3_naive']:.2f}, acak 0,60), "
+              f"Spearman **{bt['spearman']:+.2f}** (naif {bt['spearman_naive']:+.2f}).", ""]
+    L += ["**c. Cek integritas:**", ""] + [f"- [{'x' if x['ok'] else ' '}] {x['cek']}" for x in checks]
+    L += ["", "## 4. Aturan kunci game custom", "",
+          f"- Jumlah aturan main: {KEY_RULES['min_rules']}-{KEY_RULES['max_rules']}",
           f"- Peran wajib: {', '.join(KEY_RULES['required_roles'])}",
+          "- Game dasar: salah satu dari 5 game library (engine web yang sudah ada, AI tidak menulis kode)",
           f"- Pemain: {KEY_RULES['min_players']}-{KEY_RULES['max_players']}",
           f"- Ronde: {KEY_RULES['min_rounds']}-{KEY_RULES['max_rounds']}, "
           f"{KEY_RULES['min_seconds_per_round']}-{KEY_RULES['max_seconds_per_round']} detik/ronde",
-          f"- Total sesi maks {KEY_RULES['max_session_minutes']} menit",
-          "- Mekanik harus salah satu: quiz, truefalse, majority, estimate, open_vote"]
-    if report.get("results"):
-        L += ["", f"## 5. Performa model tren ({report.get('selection_metric', '')})", "",
-              "| Model | MAE log | MAPE views | Akurasi arah | Precision@10 momentum |", "|---|---|---|---|---|"]
-        for r in report["results"]:
-            L.append(f"| {r['model']} | {r['MAE_log']} | {r['MAPE_views']} | {r['Akurasi_arah']} | "
-                     f"{r['Precision@10_momentum']} |")
-    L += ["", "## Sumber data", "",
-          "- Wikipedia Pageviews API (Wikimedia), artikel per jenis game: `core/real_sources.py`",
-          "- Google Trends Indonesia (pytrends), 1 keyword per game",
-          "- BoardGameGeek via TidyTuesday 2022-01-25 (4.911 game party) untuk model daya tarik",
-          "- Log request in-app (mulai dari nol, disimpan di branch `data`)",
-          "- TikTok/X tidak dipakai: tidak ada API gratis yang stabil"]
-    L += ["", "## 6. Riwayat update", "", "| Waktu | Verdict | Overlap | Backtest P@10 | Multiverse |",
+          f"- Total sesi maks {KEY_RULES['max_session_minutes']} menit"]
+    for sig, rep in (report.get("signals") or {}).items():
+        L += ["", f"## 5. Model tren: {rep['label']} (dipakai: {rep['best_model']})", "",
+              "| Model | MAE valid | MAE test | Akurasi arah test | ROC-AUC test |", "|---|---|---|---|---|"]
+        L += [f"| {r['model']} | {r['valid_mae']} | {r['test_mae']} | {r['test_direction_acc']} | {r['test_roc_auc']} |"
+              for r in rep["results"]]
+    L += ["", "## Sumber data (folder `data_engineering/`)", "",
+          "- Wikipedia Pageviews API, artikel per game: `data_engineering/catalog/sources.json`",
+          "- Google Trends Indonesia (pytrends), 1 keyword per game, anchor `kahoot`",
+          "- BoardGameGeek via TidyTuesday 2022-01-25 (4.312 game party) untuk model daya tarik",
+          "- Log request in-app (mulai dari nol, disimpan di branch `data`)"]
+    L += ["", "## 6. Riwayat update", "", "| Waktu | Verdict | Overlap Top-3 | Backtest P@3 | Slot custom |",
           "|---|---|---|---|---|"]
     for h in hist[-10:][::-1]:
         L.append(f"| {h['at']} | {h['compare']['verdict']} | {h['compare']['overlap']} | "
-                 f"{h['backtest']['precision_at_10']:.1f} | {(h.get('multiverse') or {}).get('name', '-')} |")
+                 f"{(h.get('backtest') or {}).get('precision_at_3', '-')} | {(h.get('multiverse') or {}).get('name', '-')} |")
     if state.get("archive"):
-        L += ["", "## 7. Arsip (game yang keluar/dihapus)", ""]
+        L += ["", "## 7. Arsip", ""]
         for a in state["archive"][-10:]:
-            name = (get_game(a["id"], cg) or {"name": a["id"]})["name"]
-            L.append(f"- {a['at']}: {name} ({a['reason']})")
+            L.append(f"- {a['at']}: {(get_game(a['id'], cg) or {'name': a['id']})['name']} ({a['reason']})")
     return "\n".join(L) + "\n"

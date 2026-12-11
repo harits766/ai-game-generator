@@ -1,67 +1,63 @@
-"""Model prediksi tren REAL: minat publik minggu depan per jenis game.
+"""Model tren mingguan (RQ1) dari data Data Engineering.
 
-Data: Wikipedia pageviews mingguan (data/real/wiki_weekly.csv) + Google Trends Indonesia
-(data/real/gtrends_weekly.csv, kalau berhasil diambil).
-Target: log(1 + views) minggu depan. Dari prediksi itu dihitung "momentum" =
-prediksi minggu depan dibanding rata-rata 12 minggu terakhir (lagi naik atau turun).
+Input : data_engineering/data/features/trend_panel.csv (1 baris = 1 game x 1 minggu).
+Target: nilai minggu depan untuk dua sinyal real:
+        - wiki_log  = log(1 + Wikipedia pageviews)  (proksi minat global)
+        - gtrends   = Google Trends Indonesia, skala 100 = rata-rata minat "kahoot"
+Model belajar SELISIH (target - nilai minggu ini), lalu prediksi = nilai minggu ini + selisih.
+Split waktu dikunci oleh Data Engineer (kolom `split`): train < 4 Mei 2026 <= valid < 31 Agu 2026 <= test.
 """
 from __future__ import annotations
+
+import json
 
 import numpy as np
 import pandas as pd
 
 from .config import ROOT
 
-REAL_DIR = ROOT / "data" / "real"
-RAMADAN = [("2025-03-01", "2025-03-30"), ("2026-02-18", "2026-03-19"), ("2027-02-08", "2027-03-09")]
+DE_DIR = ROOT / "data_engineering"
+FEATURES_DIR = DE_DIR / "data" / "features"
+PANEL_PATH = FEATURES_DIR / "trend_panel.csv"
+SPEC_PATH = FEATURES_DIR / "feature_spec.json"
 
-FEATURES = ["lv_t", "lv_lag1", "lv_lag2", "lv_lag3", "roll4", "roll12", "mom4", "mom12", "vol4",
-            "gt_t", "gt_delta", "has_gt", "woy_sin", "woy_cos",
-            "next_ramadan", "next_august", "next_yearend", "next_school_holiday"]
-TARGET = "lv_next"
-
-
-def load_signals() -> pd.DataFrame:
-    wiki = pd.read_csv(REAL_DIR / "wiki_weekly.csv", parse_dates=["week"])
-    gt_path = REAL_DIR / "gtrends_weekly.csv"
-    if gt_path.exists():
-        gt = pd.read_csv(gt_path, parse_dates=["week"])[["week", "game_id", "google_trends"]]
-        wiki = wiki.merge(gt, on=["week", "game_id"], how="left")
-    else:
-        wiki["google_trends"] = np.nan
-    return wiki.sort_values(["game_id", "week"]).reset_index(drop=True)
+SIGNALS = {
+    "wiki_log": {"target": "target_wiki_log_next", "up": "target_wiki_log_up_next",
+                 "roll": "wiki_log_roll4", "label": "Wikipedia (log views)"},
+    "gtrends": {"target": "target_gtrends_next", "up": "target_gtrends_up_next",
+                "roll": "gtrends_roll4", "label": "Google Trends ID"},
+}
 
 
-def _flags(week: pd.Timestamp) -> dict:
-    nxt = week + pd.Timedelta(weeks=1)
-    ram = any(pd.Timestamp(a) - pd.Timedelta(days=6) <= nxt <= pd.Timestamp(b) for a, b in RAMADAN)
-    return {"next_ramadan": int(ram),
-            "next_august": int(nxt.month == 8 and nxt.day <= 24),
-            "next_yearend": int((nxt.month == 12 and nxt.day >= 15) or (nxt.month == 1 and nxt.day <= 3)),
-            "next_school_holiday": int(nxt.month == 6 or (nxt.month == 7 and nxt.day <= 14))}
+def feature_spec() -> dict:
+    return json.loads(SPEC_PATH.read_text())
 
 
-def build_panel(sig: pd.DataFrame | None = None) -> pd.DataFrame:
-    sig = load_signals() if sig is None else sig.copy()
-    p = sig.copy()
-    p["lv_t"] = np.log1p(p["wiki_views"])
-    g = p.groupby("game_id")
-    for k in (1, 2, 3):
-        p[f"lv_lag{k}"] = g["lv_t"].shift(k)
-    p["roll4"] = g["lv_t"].transform(lambda s: s.rolling(4, min_periods=2).mean())
-    p["roll12"] = g["lv_t"].transform(lambda s: s.rolling(12, min_periods=4).mean())
-    p["mom4"] = p["lv_t"] - p["roll4"]
-    p["mom12"] = p["lv_t"] - p["roll12"]
-    p["vol4"] = g["lv_t"].transform(lambda s: s.rolling(4, min_periods=2).std())
-    p["has_gt"] = p["google_trends"].notna().astype(int)
-    p["gt_t"] = p["google_trends"].fillna(-1)
-    p["gt_delta"] = g["google_trends"].diff().fillna(0)
-    # momentum Google Trends Indonesia: minggu ini dibanding rata-rata 12 minggu (bukan fitur model)
-    p["gt_mom"] = p["google_trends"] / g["google_trends"].transform(
-        lambda s: s.rolling(12, min_periods=4).mean()).replace(0, np.nan)
-    woy = p["week"].dt.isocalendar().week.astype(float)
-    p["woy_sin"], p["woy_cos"] = np.sin(2 * np.pi * woy / 52), np.cos(2 * np.pi * woy / 52)
-    flags = pd.DataFrame([_flags(w) for w in p["week"]], index=p.index)
-    p = pd.concat([p, flags], axis=1)
-    p[TARGET] = g["lv_t"].shift(-1)
-    return p.dropna(subset=["lv_lag3", "roll12"]).reset_index(drop=True)
+def feature_cols() -> list[str]:
+    """Kolom fitur numerik dari kontrak data (feature_spec.json) + flag role."""
+    return list(feature_spec()["trend_panel.csv"]["numeric"]) + ["is_library"]
+
+
+def load_panel() -> pd.DataFrame:
+    p = pd.read_csv(PANEL_PATH, parse_dates=["week_start"])
+    p["is_library"] = (p["role"] == "library").astype(int)
+    return p.sort_values(["game_id", "week_start"]).reset_index(drop=True)
+
+
+def training_frame(panel: pd.DataFrame, signal: str) -> pd.DataFrame:
+    """Baris yang lag-nya lengkap dan target-nya ada (anti-bocor: lag cuma minggu lalu)."""
+    t = SIGNALS[signal]["target"]
+    need = [c for c in feature_cols() if c.endswith("lag4")] + [t]
+    d = panel.dropna(subset=need).copy()
+    d["delta"] = d[t] - d[signal]
+    return d
+
+
+def latest_rows(panel: pd.DataFrame) -> pd.DataFrame:
+    """Minggu terakhir tiap game (target belum ada): dasar prediksi minggu depan."""
+    last = panel.groupby("game_id")["week_start"].transform("max")
+    return panel[panel["week_start"] == last].copy()
+
+
+def X(df: pd.DataFrame) -> pd.DataFrame:
+    return df[feature_cols()].fillna(0.0)
