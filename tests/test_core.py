@@ -424,8 +424,8 @@ def test_room_payload_matches_web_contract():
     from core.rooms import build_payload
     g = GAME_BY_ID["kuis_kilat"]
     items, meta = generate_rounds(SAMPLE, g, 5, "sampah", use_llm=False)
-    p = build_payload(g, items, 15, {"topic": "sampah"}, meta, "tok", now_ms=1)
-    assert p["meta"]["host"] == "tok" and p["meta"]["ai"]["game"] == "kuis" and p["meta"]["ai"]["rounds"] == 5
+    p = build_payload(g, items, 15, {"topic": "sampah"}, meta, now_ms=1)
+    assert "host" not in p["meta"] and "hosts" not in p and p["meta"]["ai"]["game"] == "kuis" and p["meta"]["ai"]["rounds"] == 5
     assert p["meta"]["timers"] == {"kuis": {"q": 15}}
     assert p["stage"]["g"] == "menu" and p["teams"] == {"A": 0, "B": 0}
     assert p["content"]["quiz"] == items
@@ -436,7 +436,7 @@ def test_custom_room_payload_carries_rules():
     spec = validate({**TEMPLATE, "base_game": "undercover"})[2]
     gid, _ = library.add_custom_game(spec)
     g = library.find_game(gid)
-    p = build_payload(g, [{"w": "a", "u": "b"}], 60, {}, {}, "tok", now_ms=1)
+    p = build_payload(g, [{"w": "a", "u": "b"}], 60, {}, {}, now_ms=1)
     assert p["meta"]["ai"]["game"] == "undercover" and p["meta"]["ai"]["custom"]["steps"] == spec["rules"]
     assert "undercover" in p["content"]
 
@@ -452,14 +452,16 @@ def test_mock_room_link_embeds_payload():
     assert payload["content"]["tabu"][0]["w"] == "X"
 
 
-def test_firebase_room_written_with_rest(monkeypatch):
+def test_firebase_room_written_with_auth(monkeypatch):
     import core.rooms as R
     monkeypatch.setenv("FIREBASE_DB_URL", "https://demo-default-rtdb.firebaseio.com/")
+    monkeypatch.setenv("FIREBASE_API_KEY", "test-web-key")
+    R._AUTH.clear()
     calls = []
 
     class Resp:
-        def __init__(self, data=None):
-            self.data = data
+        def __init__(self, data=None, status=200):
+            self.data, self.status_code = data, status
 
         def raise_for_status(self):
             pass
@@ -467,13 +469,49 @@ def test_firebase_room_written_with_rest(monkeypatch):
         def json(self):
             return self.data
 
-    monkeypatch.setattr(R.requests, "get", lambda url, timeout: calls.append(("GET", url)) or Resp(None))
-    monkeypatch.setattr(R.requests, "put", lambda url, json, timeout: calls.append(("PUT", url, json)) or Resp({}))
+    def post(url, params=None, json=None, data=None, timeout=None):
+        calls.append(("POST", url, params))
+        return Resp({"localId": "studioUid", "idToken": "idtok", "refreshToken": "rt", "expiresIn": "3600"})
+
+    monkeypatch.setattr(R.requests, "post", post)
+    monkeypatch.setattr(R.requests, "get", lambda url, params, timeout: calls.append(("GET", url, params)) or Resp(None))
+    monkeypatch.setattr(R.requests, "patch", lambda url, params, json, timeout: calls.append(("PATCH", url, params, json)) or Resp({}))
     info = R.create_room(GAME_BY_ID["kuis_kilat"], [{"q": "x", "o": list("abcd"), "a": 0}], 15, {}, {})
-    put = [c for c in calls if c[0] == "PUT"][0]
-    assert put[1] == f"https://demo-default-rtdb.firebaseio.com/rooms/{info['room_code']}.json"
-    assert put[2]["meta"]["createdAt"] == {".sv": "timestamp"}
-    assert info["host_url"].startswith(f"https://x.app/?r={info['room_code']}&host=1&t=") and "mock" not in info["host_url"]
+    code = info["room_code"]
+    assert calls[0][1] == R.SIGNUP_URL and calls[0][2] == {"key": "test-web-key"}
+    patch = [c for c in calls if c[0] == "PATCH"][0]
+    assert patch[1] == "https://demo-default-rtdb.firebaseio.com/.json" and patch[2] == {"auth": "idtok"}
+    room, tok = patch[3][f"rooms/{code}"], patch[3][f"roomsecrets/{code}"]
+    assert room["hosts"] == {"studioUid": tok} and len(tok) >= 8 and "host" not in room["meta"]
+    assert room["meta"]["createdAt"] == {".sv": "timestamp"}
+    assert info["host_url"] == f"https://x.app/?r={code}&host=1&t={tok}"
+    # room kedua pakai token login yang sama (ga bikin akun anonim baru)
+    R.create_room(GAME_BY_ID["kuis_kilat"], [{"q": "x", "o": list("abcd"), "a": 0}], 15, {}, {})
+    assert sum(1 for c in calls if c[0] == "POST") == 1
+
+
+def test_firebase_room_retries_when_code_rejected(monkeypatch):
+    import core.rooms as R
+    monkeypatch.setenv("FIREBASE_DB_URL", "https://demo-default-rtdb.firebaseio.com")
+    monkeypatch.setenv("FIREBASE_API_KEY", "")
+    R._AUTH.clear()
+    st = iter([403, 200])
+
+    class Resp:
+        def __init__(self, status=200):
+            self.status_code = status
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return None
+
+    monkeypatch.setattr(R.requests, "get", lambda url, params, timeout: Resp())
+    patches = []
+    monkeypatch.setattr(R.requests, "patch", lambda url, params, json, timeout: patches.append(params) or Resp(next(st)))
+    info = R.create_room(GAME_BY_ID["kuis_kilat"], [{"q": "x", "o": list("abcd"), "a": 0}], 15, {}, {})
+    assert len(patches) == 2 and patches[0] == {} and info["backend"] == "firebase"
 
 
 # ------------------------------------------------ kontrak data DE + hasil ML

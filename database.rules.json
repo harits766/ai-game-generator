@@ -2,13 +2,77 @@
   "rules": {
     ".read": false,
     ".write": false,
+
+    "roomsecrets": {
+      "$code": {
+        ".read": false,
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.isString() && newData.val().length >= 8 && newData.val().length <= 64"
+      }
+    },
+
     "rooms": {
       "$code": {
-        ".read": true,
-        ".write": true,
-        ".validate": "$code.length <= 6",
-        "players": { "$pid": { "name": { ".validate": "newData.isString() && newData.val().length <= 20" } } },
-        "fx": { "$k": { ".validate": "newData.hasChildren(['e','ts'])" } }
+        ".validate": "$code.length >= 4 && $code.length <= 6",
+        ".read": "auth != null && data.child('hosts/' + auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && newData.child('hosts/' + auth.uid).isString() && newData.child('hosts/' + auth.uid).val() == newData.parent().parent().child('roomsecrets/' + $code).val()) || data.child('hosts/' + auth.uid).exists())",
+
+        "hosts": {
+          "$uid": {
+            ".read": "auth != null && auth.uid == $uid",
+            ".write": "auth != null && auth.uid == $uid && newData.val() == root.child('roomsecrets/' + $code).val()",
+            ".validate": "newData.isString()"
+          }
+        },
+
+        "meta": { ".read": "auth != null" },
+        "teams": { ".read": "auth != null" },
+        "content": { ".read": "auth != null" },
+
+        "stage": {
+          ".read": "auth != null",
+          ".write": "auth != null && data.child('g').val() == 'tabu' && (data.child('explainer').val() == auth.uid || data.child('buzzer').val() == auth.uid) && newData.child('k').val() == data.child('k').val() && newData.child('g').val() == 'tabu'"
+        },
+
+        "players": {
+          ".read": "auth != null",
+          "$pid": {
+            ".write": "auth != null && auth.uid == $pid && data.parent().parent().child('meta').exists()",
+            ".validate": "newData.hasChildren(['name'])",
+            "name": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20" },
+            "av": { ".validate": "newData.isString() && newData.val().length <= 16" },
+            "on": { ".validate": "newData.isBoolean()" },
+            "joinedAt": { ".validate": "newData.isNumber()" },
+            "pts": { ".validate": "newData.isNumber() && (root.child('rooms/' + $code + '/hosts/' + auth.uid).exists() || newData.val() == data.val() || (!data.exists() && newData.val() == 0))" },
+            "team": { ".validate": "(newData.val() == 'A' || newData.val() == 'B') && (root.child('rooms/' + $code + '/hosts/' + auth.uid).exists() || newData.val() == data.val() || !data.exists())" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "in": {
+          ".read": "auth != null",
+          "$k": {
+            "$pid": {
+              ".write": "auth != null && auth.uid == $pid && root.child('rooms/' + $code + '/players/' + $pid).exists()"
+            }
+          }
+        },
+
+        "fx": {
+          ".read": "auth != null",
+          "$k": {
+            ".write": "auth != null && !data.exists() && root.child('rooms/' + $code + '/players/' + auth.uid).exists()",
+            ".validate": "newData.hasChildren(['e', 'ts'])",
+            "e": { ".validate": "newData.isString() && newData.val().length <= 8" },
+            "n": { ".validate": "newData.isString() && newData.val().length <= 20" },
+            "ts": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+
+        "secret": {
+          "$pid": { ".read": "auth != null && auth.uid == $pid" }
+        }
       }
     }
   }

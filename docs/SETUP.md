@@ -7,12 +7,20 @@ Sistemnya dua bagian:
 - **Studio (Streamlit, `app.py`)**: tempat host upload materi / ngobrol sama agent, lihat tren, ground truth, data & model. Studio yang bikin room dan nulis isi game-nya ke Firebase.
 - **Arena (web statis, folder `web/`)**: tempat game dimainin di HP peserta + laptop host. Di-deploy ke Netlify.
 
-## 1. Firebase Realtime Database
+## 1. Firebase (Realtime Database + Anonymous Auth)
 
-1. Firebase Console → bikin project → **Realtime Database** → Create database (plan Spark cukup).
-2. Copy URL database-nya (contoh `https://nama-project-default-rtdb.asia-southeast1.firebasedatabase.app`).
-3. Tempel URL itu di [`web/js/config.js`](../web/js/config.js) (`FIREBASE_DB_URL`).
-4. Tab **Rules** → tempel isi [`database.rules.json`](../database.rules.json) → **Publish**.
+Pakai project Firebase **khusus capstone** (jangan dipakai bareng app lain), karena rules-nya dikunci ketat.
+
+1. Firebase Console → bikin project (Analytics boleh off) → **Realtime Database** → Create database, lokasi Singapore, **locked mode**.
+2. **Authentication → Sign-in method → Anonymous → Enable** (boleh centang Auto clean-up 30 hari).
+3. **Project settings → Your apps → Web** → register app → copy `firebaseConfig` ke [`web/js/config.js`](../web/js/config.js) (`FIREBASE_CONFIG`). apiKey web Firebase bukan rahasia, memang dikirim ke browser.
+4. Realtime Database → tab **Rules** → tempel isi [`database.rules.json`](../database.rules.json) → **Publish**.
+
+Yang dijaga rules ([tes emulator](../tests/test_firebase_rules.py), 42 skenario):
+- Semua orang wajib login anonim. Tanpa login ga bisa baca/tulis apa pun.
+- Room cuma bisa dibikin bareng token host rahasia (`roomsecrets/<KODE>`, ga bisa dibaca siapa pun). Yang boleh ngubah room cuma uid di `rooms/<KODE>/hosts`; laptop lain bisa jadi host kalau pegang link host (tokennya dicek rules).
+- Pemain cuma bisa nulis profilnya sendiri (nama, avatar, online) dan jawabannya sendiri. Poin, kubu, soal, stage, skor tim: host doang.
+- Kata rahasia (Undercover dll.) cuma kebaca pemiliknya.
 
 ## 2. Netlify (arena)
 
@@ -30,7 +38,8 @@ Sistemnya dua bagian:
 GEMINI_API_KEY = "..."        # Google AI Studio
 OPENAI_API_KEY = "..."        # opsional, cadangan kalau Gemini limit
 GITHUB_TOKEN = "..."          # fine-grained, Contents read/write repo ini (log request ke branch data)
-FIREBASE_DB_URL = "https://...firebasedatabase.app"   # SAMA dengan web/js/config.js
+FIREBASE_DB_URL = "https://...firebasedatabase.app"   # SAMA dengan databaseURL di web/js/config.js
+FIREBASE_API_KEY = "AIza..."  # apiKey web dari config yang sama (studio login anonim buat nulis room)
 WEB_URL = "https://ai-game-arena.netlify.app"         # URL Netlify dari langkah 2
 ```
 
@@ -45,6 +54,7 @@ App ini cuma sisi **user** (Buat Game + Game Custom).
 ADMIN_PASSWORD = "..."        # password masuk admin
 GITHUB_TOKEN = "..."          # sama kayak app user, biar log request kebaca
 FIREBASE_DB_URL = "https://...firebasedatabase.app"
+FIREBASE_API_KEY = "AIza..."
 WEB_URL = "https://ai-game-arena.netlify.app"
 GEMINI_API_KEY = "..."        # opsional, cuma buat nampilin status LLM
 ```

@@ -1,6 +1,6 @@
 // Thin realtime DB layer: Firebase RTDB in production, a localStorage mock for local testing (?mock=1).
 // All game code talks to this module only, so listeners stay small and per-path.
-import { FIREBASE_DB_URL } from './config.js';
+import { FIREBASE_CONFIG } from './config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let impl = null;
@@ -8,13 +8,17 @@ let offset = 0;
 
 export const db = {
   get ready() { return !!impl; },
-  async init(mock) {
-    impl = mock ? mockImpl() : await firebaseImpl();
+  // Firebase Auth uid (login anonim). Dipakai sebagai id pemain & bukti host di rules.
+  get uid() { return impl && impl.uid; },
+  async init(mock, ns = '') {
+    impl = mock ? mockImpl(ns) : await firebaseImpl();
     return impl;
   },
   now: () => Date.now() + offset,
   set: (p, v) => impl.set(p, clean(v)),
   update: (p, v) => impl.update(p, clean(v)),
+  // Multi-path update dari root (atomik): { 'rooms/X': {...}, 'roomsecrets/X': 'tok' }
+  updateRoot: (v) => impl.update('', clean(v)),
   remove: (p) => impl.set(p, null),
   get: (p) => impl.get(p),
   push: (p, v) => impl.push(p, clean(v)),
@@ -32,16 +36,23 @@ function clean(v) {
 }
 
 async function firebaseImpl() {
-  if (!FIREBASE_DB_URL || FIREBASE_DB_URL.includes('ISI_URL')) {
-    throw new Error('FIREBASE_DB_URL belum diisi di js/config.js');
-  }
+  const cfg = FIREBASE_CONFIG || {};
+  if (!cfg.databaseURL || !cfg.apiKey) throw new Error('FIREBASE_CONFIG belum diisi di js/config.js');
   const app = await import(FB + 'firebase-app.js');
+  const a = await import(FB + 'firebase-auth.js');
   const d = await import(FB + 'firebase-database.js');
-  const fapp = app.initializeApp({ databaseURL: FIREBASE_DB_URL });
+  const fapp = app.initializeApp(cfg);
+  // Login anonim: tiap browser dapet uid sendiri (disimpan Firebase, tetep sama kalau reload).
+  const auth = a.getAuth(fapp);
+  await auth.authStateReady();
+  const cred = auth.currentUser ? { user: auth.currentUser } : await a.signInAnonymously(auth).catch((e) => {
+    throw new Error('Gagal login anonim ke Firebase (' + (e.code || e.message) + '). Cek Authentication > Anonymous udah Enable.');
+  });
   const database = d.getDatabase(fapp);
-  const r = (p) => d.ref(database, p);
+  const r = (p) => (p ? d.ref(database, p) : d.ref(database));
   d.onValue(r('.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
   return {
+    uid: cred.user.uid,
     set: (p, v) => d.set(r(p), v),
     update: (p, v) => d.update(r(p), v),
     get: async (p) => (await d.get(r(p))).val(),
@@ -55,8 +66,12 @@ async function firebaseImpl() {
 }
 
 // ---------- Mock: shared localStorage tree, synced across tabs via the storage event ----------
-function mockImpl() {
+function mockImpl(ns) {
   const KEY = 'sg_mockdb';
+  // uid palsu per tab/identitas (&as=N), biar alur host/pemain sama persis kayak Firebase.
+  const UK = 'sg_mockuid' + ns;
+  let uid = localStorage.getItem(UK);
+  if (!uid) { uid = 'u' + Math.random().toString(36).slice(2, 12); localStorage.setItem(UK, uid); }
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   let tree = load();
   const subs = new Set();
@@ -86,10 +101,11 @@ function mockImpl() {
   const pid = () => Date.now().toString(36).padStart(9, '0') + Math.random().toString(36).slice(2, 7);
   const sub = (s) => { subs.add(s); setTimeout(() => s.check(), 0); return () => subs.delete(s); };
   return {
+    uid,
     set: async (p, v) => { tree = load(); tree = put(tree, p, v); save(); },
     update: async (p, obj) => {
       tree = load();
-      for (const [k, v] of Object.entries(obj)) tree = put(tree, p + '/' + k, v);
+      for (const [k, v] of Object.entries(obj)) tree = put(tree, p ? p + '/' + k : k, v);
       save();
     },
     get: async (p) => structuredClone(at(load(), p) ?? null),
