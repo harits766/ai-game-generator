@@ -7,6 +7,7 @@ data, model, dan ground truth.
 from __future__ import annotations
 
 import json
+from html import escape as _e
 
 import pandas as pd
 import plotly.express as px
@@ -37,7 +38,7 @@ def hero(title: str, sub: str):
 
 
 def game_chips():
-    names = [f"{g['emoji']} {g['name']}" for g in GAMES] + ["🧪 Slot custom"]
+    names = [_e(f"{g['emoji']} {g['name']}") for g in GAMES] + ["🧪 Slot custom"]
     st.markdown('<div class="gamechips">' + "".join(f"<span>{n}</span>" for n in names) + "</div>",
                 unsafe_allow_html=True)
 
@@ -191,8 +192,8 @@ def _quick_form():
     for r in recs:
         pills = (f' <span class="pill">skor {r["score"]:.2f}</span><span class="pill">tren {r["trend_score"]}</span>'
                  if is_admin() else "")
-        st.markdown(f'<div class="card"><h4>{r["name"]}{pills}</h4>'
-                    f'<span class="muted">{"; ".join(r["reasons"])}</span></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="card"><h4>{_e(r["name"])}{pills}</h4>'
+                    f'<span class="muted">{_e("; ".join(r["reasons"]))}</span></div>', unsafe_allow_html=True)
     choice = st.radio("Pilih game", [r["game_id"] for r in recs], horizontal=True,
                       format_func=lambda g: next(r["name"] for r in recs if r["game_id"] == g))
     if st.button("🚀 Buat room", type="primary", use_container_width=True):
@@ -369,7 +370,7 @@ def page_trends():
     mv = state.get("multiverse")
     st.markdown("#### 🧪 Slot custom")
     if mv:
-        st.markdown(f'<div class="card"><h4>{mv["name"]}</h4><span class="muted">{mv.get("requests", 0)} request · '
+        st.markdown(f'<div class="card"><h4>{_e(mv["name"])}</h4><span class="muted">{mv.get("requests", 0)} request · '
                     f'skor {mv.get("pred", 0)} · umur {mv.get("age_days", 0)} hari</span></div>', unsafe_allow_html=True)
     else:
         st.caption("Kosong. Bikin di halaman Game Custom, atau minta 'ide game baru' ke Game Master.")

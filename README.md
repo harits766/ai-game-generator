@@ -155,7 +155,7 @@ scripts/                train_model, train_appeal_model, score_library, update_g
 models/, data/ml/       model terlatih + laporan + skor library
 docs/                   GROUND_TRUTH.md + riwayat, SETUP.md
 notebooks/              capstone_analysis.ipynb (data, EDA, RQ1, RQ2, ranking, GenAI)
-database.rules.json     rules Firebase RTDB
+database.rules.json     rules Firebase RTDB (login anonim, cuma host yang ngubah room; tes: tests/test_firebase_rules.py)
 netlify.toml            deploy web arena (folder web/)
 .github/workflows/      refresh data + retrain + ground truth tiap Senin (buka PR)
 ```

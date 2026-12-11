@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import io
+import time
 
 import segno
 import streamlit as st
@@ -80,10 +81,16 @@ def admin_gate():
         with st.form("admin_login", clear_on_submit=True):
             pw = st.text_input("Password admin", type="password")
             if st.form_submit_button("Masuk", type="primary", use_container_width=True):
-                if hmac.compare_digest(pw.encode(), admin_password().encode()):
-                    st.session_state["is_admin"] = True
+                fails = st.session_state.get("admin_fails", 0)
+                if fails >= 5 and time.time() - st.session_state.get("admin_fail_at", 0) < 300:
+                    st.error("Kebanyakan salah. Coba lagi 5 menit lagi.")
+                elif hmac.compare_digest(pw.encode(), admin_password().encode()):
+                    st.session_state.update(is_admin=True, admin_fails=0)
                     st.rerun()
-                st.error("Password salah.")
+                else:
+                    time.sleep(1)  # perlambat tebak-tebakan password
+                    st.session_state.update(admin_fails=fails + 1, admin_fail_at=time.time())
+                    st.error("Password salah.")
     st.stop()
 
 

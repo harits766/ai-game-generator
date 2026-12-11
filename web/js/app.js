@@ -105,7 +105,7 @@ export const sendTo = (path, v) => db.set(room(path), v);
 // ---------------- boot ----------------
 async function boot() {
   try {
-    await db.init(MOCK);
+    await db.init(MOCK, NS);
   } catch (e) {
     $app.innerHTML = `<div class="card center"><h2>⚠️ Belum nyambung ke database</h2><p>${esc(e.message)}</p><p class="muted">Buka pakai <b>?mock=1</b> buat coba lokal.</p></div>`;
     return;
@@ -120,7 +120,7 @@ async function boot() {
   // Link host dari studio: ?r=KODE&host=1&t=TOKEN. Token disimpan di laptop ini lalu dihapus dari URL.
   if (code && qs.get('t')) {
     LS.set('sg_host_' + code, qs.get('t'));
-    if (MOCK && location.hash.startsWith('#init=')) await mockInit(code, location.hash.slice(6));
+    if (MOCK && location.hash.startsWith('#init=')) await mockInit(code, location.hash.slice(6), qs.get('t'));
     qs.delete('t');
     history.replaceState(null, '', '?' + qs.toString());
   }
@@ -135,12 +135,14 @@ async function boot() {
 }
 
 // Mode mock (tanpa Firebase): studio nempelin isi room di link host (#init=base64url JSON).
-async function mockInit(code, b64) {
+async function mockInit(code, b64, tok) {
   try {
     const s = b64.replace(/-/g, '+').replace(/_/g, '/');
     const bytes = Uint8Array.from(atob(s + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
     const payload = JSON.parse(new TextDecoder().decode(bytes));
-    if (!(await db.get(`rooms/${code}/meta`))) await db.set(`rooms/${code}`, payload);
+    if (!(await db.get(`rooms/${code}/meta`))) {
+      await db.updateRoot({ [`rooms/${code}`]: { ...payload, hosts: { [db.uid]: tok } }, [`roomsecrets/${code}`]: tok });
+    }
   } catch (e) { console.error('mock init gagal', e); }
 }
 
@@ -203,21 +205,42 @@ async function createRoom() {
   return makeRoom(code);
 }
 
+// Token host acak (kripto). Cuma disimpen di laptop host + roomsecrets/<KODE> yang ga bisa dibaca siapa pun.
+function hostToken() {
+  const b = crypto.getRandomValues(new Uint8Array(12));
+  return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+}
+
 async function makeRoom(code) {
-  const tok = rid(10);
-  await db.set(`rooms/${code}`, {
-    meta: { host: tok, createdAt: db.now(), say: { text: pick(GM_LINES.welcome), ts: db.now() } },
-    stage: { g: 'menu', k: 'menu_0', at: db.now() },
-    teams: { A: 0, B: 0 },
-  });
+  const tok = hostToken();
+  try {
+    // Satu update atomik: isi room + daftar host (uid laptop ini) + token rahasia. Rules ngecek dua-duanya cocok.
+    await db.updateRoot({
+      [`rooms/${code}`]: {
+        meta: { createdAt: db.now(), say: { text: pick(GM_LINES.welcome), ts: db.now() } },
+        stage: { g: 'menu', k: 'menu_0', at: db.now() },
+        teams: { A: 0, B: 0 },
+        hosts: { [db.uid]: tok },
+      },
+      [`roomsecrets/${code}`]: tok,
+    });
+  } catch (e) { console.error(e); return toast('Gagal bikin room, coba lagi', 'bad'); }
   LS.set('sg_host_' + code, tok);
   history.replaceState(null, '', `?r=${code}&host=1${MOCK ? '&mock=1' : ''}`);
   enterHost(code, tok);
 }
 
+// Host = uid yang terdaftar di rooms/<KODE>/hosts. Laptop/browser baru yang megang token (dari link studio)
+// daftarin uid-nya sendiri; rules cuma nerima kalau tokennya sama dengan roomsecrets/<KODE>.
+async function claimHost(code, tok) {
+  if (await db.get(`rooms/${code}/hosts/${db.uid}`)) return true;
+  if (MOCK && (await db.get(`roomsecrets/${code}`)) !== tok) return false; // mock ga punya rules, cek manual
+  try { await db.set(`rooms/${code}/hosts/${db.uid}`, tok); return true; } catch (e) { console.warn('claim host ditolak', e); return false; }
+}
+
 async function enterHost(code, tok) {
   const meta = await db.get(`rooms/${code}/meta`);
-  if (!meta || meta.host !== tok) { toast('Room ga ketemu / bukan punya lu', 'bad'); return renderHostCreate(); }
+  if (!meta || !tok || !(await claimHost(code, tok))) { toast('Room ga ketemu / bukan punya lu', 'bad'); return renderHostCreate(); }
   S.code = code; S.isHost = true; S.hostToken = tok;
   useContent(code, await db.get(`rooms/${code}/content`));
   useCustom(GAMES, meta.ai);
@@ -233,11 +256,14 @@ async function joinRoom() {
   const meta = await db.get(`rooms/${code}/meta`);
   if (!meta) return renderJoin(code, `Room ${code} ga ada. Cek lagi kodenya.`);
   const players = (await db.get(`rooms/${code}/players`)) || {};
-  const same = Object.entries(players).find(([, p]) => p.name.toLowerCase() === name.toLowerCase());
-  const id = same ? same[0] : 'p' + rid(7);
+  // Id pemain = uid login anonim, jadi cuma HP ini yang bisa nulis jawaban/profil atas nama dia.
+  const id = db.uid;
+  const taken = Object.entries(players).find(([pid, p]) => pid !== id && (p.name || '').toLowerCase() === name.toLowerCase());
+  if (taken) return renderJoin(code, `Nama "${name}" udah dipakai di room ini, pakai nama lain ya`);
+  const mine = players[id];
   const me = { id, name, av: S.pickAv };
-  const rec = same ? { ...same[1], av: S.pickAv, on: true } : { name, av: S.pickAv, pts: 0, team: teamFor(players), joinedAt: db.now(), on: true };
-  await db.set(`rooms/${code}/players/${id}`, rec);
+  const rec = mine ? { ...mine, name, av: S.pickAv, on: true } : { name, av: S.pickAv, pts: 0, team: teamFor(players), joinedAt: db.now(), on: true };
+  try { await db.set(`rooms/${code}/players/${id}`, rec); } catch (e) { console.error(e); return renderJoin(code, 'Gagal join, coba lagi'); }
   LS.set('sg_me_' + code, me);
   LS.set('sg_profile', { name, av: S.pickAv });
   history.replaceState(null, '', `?r=${code}${MOCK ? '&mock=1' : ''}${NS ? '&as=' + NS : ''}`);
@@ -245,6 +271,8 @@ async function joinRoom() {
 }
 
 async function enterPlayer(code, me) {
+  // Data lama (sebelum login anonim) atau browser beda: suruh join ulang.
+  if (!me || me.id !== db.uid) { localStorage.removeItem('sg_me_' + code + NS); return renderJoin(code); }
   S.code = code; S.me = me; S.isHost = false;
   const p = await db.get(room('players/' + me.id));
   if (!p) { localStorage.removeItem('sg_me_' + code + NS); return renderJoin(code, 'Lu udah dikeluarin dari room, join lagi ya'); }
