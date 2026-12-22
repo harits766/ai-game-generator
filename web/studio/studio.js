@@ -17,12 +17,13 @@ const PROVIDERS = {
 };
 
 let A, auth;                 // modul Firebase Auth + instance-nya
-let plans, options, me = null, games = [], room = null;
+let plans, options, me = null, room = null;
 let payId = '';              // pesanan QRIS yang lagi dibuka
 let admin = null;            // { orders, proofs, monitor } waktu halaman admin (#admin) kebuka
 const form = { players: 12, duration_min: 20, event_type: 'kantor', topic: '', text: '', game_id: '' };
 let file = null;
-let chat = [], draft = '', thinking = false;   // obrolan Game Master, cuma ada di halaman ini
+let view = 'chat';           // 'chat' = diskusi sama Game Master, 'menu' = pilih game sendiri
+let chat = [], draft = '', thinking = null;    // obrolan cuma ada di halaman ini; thinking = langkah agent yang udah jalan
 let editId = '';             // game custom yang lagi dibuka editornya
 
 function notice(text, bad = false) {
@@ -33,28 +34,45 @@ function notice(text, bad = false) {
   if (text) el.scrollIntoView({ block: 'nearest' });
 }
 
-async function api(path, { method = 'GET', json, body, blob } = {}) {
+async function api(path, { method = 'GET', json, body, blob, onLine } = {}) {
   const headers = {};
   if (auth?.currentUser) headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken());
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   let r;
   try { r = await fetch(API_URL + '/api' + path, { method, headers, body }); } catch { throw new Error('Server ga bisa dihubungi. Cek internet lu terus coba lagi.'); }
   if (blob && r.ok) return r.blob();
+  if (onLine && r.ok) return readLines(r, onLine);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Ada isian yang belum pas. Cek lagi ya.');
   return data;
 }
 
+// Jawaban NDJSON: satu baris JSON per kejadian, dibaca sambil jalan.
+async function readLines(r, onLine) {
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = '';
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      buf += dec.decode(value, { stream: !done });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      lines.filter(Boolean).forEach((l) => onLine(JSON.parse(l)));
+      if (done) return;
+    }
+  } catch (e) { console.error(e); throw new Error('Jawabannya keputus di tengah jalan. Coba kirim lagi.'); }
+}
+
 // ---------------- tampilan ----------------
 function render() {
   $('account').innerHTML = me ? `<span>${esc(me.name || me.email)}</span>${me.admin ? (admin ? '<a class="btn sm" href="#">Studio</a>' : '<a class="btn sm" href="#admin">Admin</a>') : ''}<button class="btn sm" data-act="logout">Keluar</button>` : '';
-  $('main').innerHTML = !me ? loginHtml() : admin ? adminHtml() : !me.consented ? consentHtml() : payHtml() + (room ? roomHtml() : '') + planHtml() + chatHtml() + createHtml() + customHtml() + ordersHtml();
+  $('main').innerHTML = !me ? loginHtml() : admin ? adminHtml() : !me.consented ? consentHtml() : payHtml() + (room ? roomHtml() : '') + (view === 'menu' ? menuHtml() : chatHtml()) + planHtml() + customHtml() + ordersHtml();
   $('harga').innerHTML = admin ? '' : pricingHtml();
 }
 
 const loginHtml = () => `
-  <h1>Bikin game dari materi acara lu sendiri</h1>
-  <p class="lead">Upload materinya, AI bikin soalnya, peserta main dari HP tanpa install.</p>
+  <h1>Bingung mau main apa? Yuk diskusi</h1>
+  <p class="lead">Ceritain acaranya, AI milihin 3 game dan bikin soalnya dari materi lu. Peserta main dari HP tanpa install.</p>
   <div class="card">
     <h2>Masuk sebagai host</h2>
     <p class="muted">Peserta ga perlu akun, cukup kode room.</p>
@@ -79,27 +97,43 @@ function planHtml() {
   </div>`;
 }
 
-const createHtml = () => `
-  <form class="card" data-form="room">
-    <h2>Bikin room</h2>
+// Pilih sendiri: tangga lagu 15 game, terus form room buat game yang dipilih.
+const gameById = (id) => options.games.find((g) => g.id === id) || me.custom_games.find((g) => g.id === id);
+const tile = (g, extra = '') => `<button type="button" class="tile ${extra}" data-act="pickGame" data-arg="${esc(g.id)}">
+    ${g.rank ? `<span class="rankno">${g.rank}</span>` : ''}<span class="tinfo"><b>${esc(g.name)}</b><small>${esc(g.desc)}</small></span>
+    <span class="tags">${g.min || 2} sampai ${g.max || g.max_players} orang</span></button>`;
+const group = (title, sub, list) => (list.length ? `<section class="group"><h3>${title} <small>${sub}</small></h3><div class="tiles">${list.map((g) => tile(g, g.rank <= 3 ? 'top' : '')).join('')}</div></section>` : '');
+const toChat = '<p class="switch">Masih bingung? <button type="button" class="link" data-act="toChat">Diskusi sama Game Master</button></p>';
+
+function menuHtml() {
+  if (editId) return editorHtml();
+  const g = gameById(form.game_id);
+  if (g) return createHtml(g) + toChat;
+  const minggu = new Date(options.trend_week + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `<div id="menu"><h1>Semua game</h1>${toChat}
+    ${group('Game custom lu', 'Aturannya lu yang bikin', me.custom_games)}
+    ${group('Paling dicari', `Diurutin dari kunjungan Wikipedia ke game sejenis, minggu ${minggu}`, options.games.filter((x) => x.rank))}
+    ${group('Pilihan kami', 'Belum ada data tren yang kuat, cocok buat selingan', options.games.filter((x) => !x.rank))}</div>`;
+}
+
+const createHtml = (g) => `
+  <form class="card" data-form="room" id="create">
+    <h2>${esc(g.name)}</h2>
+    <p class="muted">${esc(g.desc)}</p>
+    <button type="button" class="btn sm" data-act="openMenu">Ganti game</button>
     <div class="fields">
-      <div><label for="f-players">Jumlah pemain</label><input id="f-players" name="players" type="number" min="2" max="${me.plan.players}" required value="${form.players}"></div>
+      <div><label for="f-players">Jumlah pemain</label><input id="f-players" name="players" type="number" min="${g.min || 2}" max="${Math.min(me.plan.players, g.max || g.max_players)}" required value="${form.players}"></div>
       <div><label for="f-dur">Durasi (menit)</label><input id="f-dur" name="duration_min" type="number" min="5" max="60" required value="${form.duration_min}"></div>
       <div><label for="f-event">Jenis acara</label><select id="f-event" name="event_type">${options.event_types.map((e) => `<option value="${esc(e)}" ${e === form.event_type ? 'selected' : ''}>${esc(e === 'kelas/sekolah' ? 'kelas/kampus' : e)}</option>`).join('')}</select></div>
     </div>
+    ${g.needs_content === false ? '<p class="muted">Game ini ga butuh soal, jadi ga perlu materi dan ga motong kuota.</p>' : `
     <label for="f-topic">Topik</label><input id="f-topic" name="topic" maxlength="80" placeholder="mis. onboarding karyawan baru" value="${esc(form.topic)}">
     <label for="f-file">Materi (opsional: PDF, DOCX, TXT, MD, maks 5 MB)</label><input id="f-file" name="file" type="file" accept=".pdf,.docx,.txt,.md">
     ${file ? `<p class="muted">Dipakai: ${esc(file.name)}</p>` : ''}
     <label for="f-text">Atau tempel teksnya</label><textarea id="f-text" name="text" maxlength="60000">${esc(form.text)}</textarea>
-    <p class="muted">Materi diproses AI Google. Jangan masukin dokumen rahasia atau data pribadi orang.</p>
-    <label>Pilih game</label>
-    <div class="choices">${choicesHtml()}</div>
+    <p class="muted">Materi diproses AI pihak ketiga. Jangan masukin dokumen rahasia atau data pribadi orang.</p>`}
     <button class="btn primary xl">Bikin room</button>
   </form>`;
-
-const choicesHtml = () => games.map((g, i) => choice(g.id, g.name, (i === 0 ? 'Rekomendasi utama: ' : '') + g.reasons.join(', '))).join('')
-  + me.custom_games.map((g) => choice(g.id, g.name, g.desc)).join('');
-const choice = (id, name, sub) => `<label class="choice"><input type="radio" name="game_id" value="${esc(id)}" required ${id === form.game_id ? 'checked' : ''}><span>${esc(name)}<small>${esc(sub)}</small></span></label>`;
 
 const roomHtml = () => `
   <div class="card center" id="room">
@@ -111,29 +145,44 @@ const roomHtml = () => `
     <div class="row"><button class="btn" data-act="copy">Salin link peserta</button></div>
   </div>`;
 
-// Chat Game Master: AI cuma ngusulin. Room atau game custom baru dibuat setelah tombol di usulannya diklik.
-const CONTOH = ['Gathering kantor 12 orang, 20 menit, topik keamanan data', 'Kuis buat kelas 15 orang soal sejarah kemerdekaan', 'Gua punya ide game sendiri'];
+// Chat Game Master: agent-nya nyari data pakai tools, terus ngusulin 3 game. Room atau game custom baru dibuat setelah
+// tombol di usulannya diklik. Langkah yang ditulis di sini dikirim server tiap satu tool beneran selesai jalan.
+const CONTOH = ['Gathering kantor 12 orang, 20 menit, topik keamanan data', 'Arisan keluarga 10 orang, yang bikin ketawa', 'Gua punya ide game sendiri'];
+const stepsHtml = (steps) => steps.map((x) => `<li>${esc(x)}</li>`).join('');
+const msgHtml = (m, i) => `${m.steps?.length ? `<ol class="steps">${stepsHtml(m.steps)}</ol>` : ''}
+  <div class="msg ${m.role}">${esc(m.content)}</div>
+  ${m.by_ai === false ? '<p class="muted">AI lagi penuh, jadi ini dari pencarian biasa tanpa AI.</p>' : ''}
+  ${m.proposal ? proposalHtml(m.proposal, i) : ''}`;
+
+// Satu tombol utama per layar: usulan terakhir kalau ada, selain itu tombol Kirim.
+const leadIndex = () => (room ? -1 : chat.at(-1)?.proposal ? chat.length - 1 : -1);
 const chatHtml = () => `
-  <form class="card" data-form="chat" id="chat">
-    <h2>Ngobrol sama Game Master</h2>
-    <p class="muted">Ceritain acaranya, nanti dipilihin game yang cocok. Atau isi sendiri form di bawah.</p>
-    ${chat.length ? `<div class="msgs" role="log">${chat.map((m, i) => `<div class="msg ${m.role}">${esc(m.content)}</div>${m.proposal ? proposalHtml(m.proposal, i) : ''}`).join('')}${thinking ? '<div class="msg assistant muted">Lagi mikir...</div>' : ''}</div>`
-    : `<div class="row">${CONTOH.map((c) => `<button type="button" class="btn sm" data-act="contoh" data-arg="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
-    <label for="f-chat">Pesan</label><textarea id="f-chat" name="message" maxlength="1000" rows="2" required placeholder="mis. arisan keluarga 10 orang, 30 menit, topik masakan daerah">${esc(draft)}</textarea>
-    <label for="f-chatfile">Lampirin materi (opsional)</label><input id="f-chatfile" type="file" accept=".pdf,.docx,.txt,.md">
+  <h1>Bingung mau main apa? Yuk diskusi</h1>
+  <p class="lead">Ceritain acaranya. Game Master ngecek semua game, terus milihin 3 yang paling pas.</p>
+  <form class="card chatbox" data-form="chat" id="chat">
+    ${chat.length ? `<div class="msgs" role="log">${chat.map(msgHtml).join('')}
+      ${thinking ? `<ol class="steps" id="steps">${stepsHtml(thinking)}</ol><div class="msg assistant muted">Lagi mikir...</div>` : ''}</div>` : ''}
+    <label for="f-chat">${chat.length ? 'Balas' : 'Acaranya kayak gimana?'}</label><textarea id="f-chat" name="message" maxlength="1000" rows="${chat.length ? 2 : 4}" required placeholder="${chat.length ? 'mis. yang lebih santai dong' : 'mis. arisan keluarga 10 orang, 30 menit, topik masakan daerah'}">${esc(draft)}</textarea>
+    ${chat.length ? '' : `<div class="row">${CONTOH.map((c) => `<button type="button" class="btn sm" data-act="contoh" data-arg="${esc(c)}">${esc(c)}</button>`).join('')}</div>`}
+    <label for="f-chatfile">Lampirin materi buat soalnya (opsional)</label><input id="f-chatfile" type="file" accept=".pdf,.docx,.txt,.md">
     ${file ? `<p class="muted">Dipakai: ${esc(file.name)}</p>` : ''}
-    <button class="btn primary xl" ${thinking ? 'disabled' : ''}>Kirim</button>
-  </form>`;
+    <button class="btn xl ${room || leadIndex() >= 0 ? '' : 'primary'}" ${thinking ? 'disabled' : ''}>Kirim</button>
+    <p class="muted">Obrolan dan materi diproses AI pihak ketiga. Jangan masukin data rahasia. <a href="../jeroan/">Lihat cara kerjanya</a></p>
+  </form>
+  <p class="switch">Udah tau mau main apa? <button type="button" class="link" data-act="openMenu">Lihat semua game</button></p>`;
 
 function proposalHtml(p, i) {
+  const lead = i === leadIndex();
   if (p.kind === 'custom') {
     return `<div class="proposal"><b>Game baru</b><p>${esc(p.idea)}</p>${me.plan.custom_games
-      ? `<button type="button" class="btn gold" data-act="chatCustom" data-arg="${i}">Rancang game ini</button>`
+      ? `<button type="button" class="btn ${lead ? 'primary' : ''}" data-act="chatCustom" data-arg="${i}">Rancang game ini</button>`
       : '<p class="muted">Game custom ada di paket premium. <a href="#harga">Lihat harga</a></p>'}</div>`;
   }
   const over = p.players > me.plan.players;
-  return `<div class="proposal"><b>${esc(p.name)}</b><p>${p.players} pemain, ${p.duration_min} menit, ${esc(p.event_type)}${p.topic ? `, topik ${esc(p.topic)}` : ''}${file ? `, materi ${esc(file.name)}` : ''}</p>
-    ${over ? `<p class="muted">Paket lu maksimal ${me.plan.players} pemain. <a href="#harga">Lihat harga</a></p>` : `<button type="button" class="btn gold" data-act="chatRoom" data-arg="${i}">Bikin room ini</button>`}</div>`;
+  return `<p class="muted">Buat ${p.players} pemain, ${p.duration_min} menit, ${esc(p.event_type)}${p.topic ? `, topik ${esc(p.topic)}` : ''}${file ? `, materi ${esc(file.name)}` : ''}</p>
+    ${over ? `<p>Paket lu maksimal ${me.plan.players} pemain. <a href="#harga">Lihat harga</a></p>` : ''}
+    <ol class="picks">${p.games.map((g, n) => `<li class="proposal"><b>${esc(g.name)}</b><p>${esc(g.why)}</p><p class="muted">${esc(g.desc)}</p>
+      ${over ? '' : `<button type="button" class="btn ${lead && !n ? 'primary' : ''}" data-act="chatRoom" data-arg="${i}.${n}">Bikin room ini</button>`}</li>`).join('')}</ol>`;
 }
 
 const customHtml = () => (me.plan.custom_games ? `
@@ -142,7 +191,7 @@ const customHtml = () => (me.plan.custom_games ? `
     <label for="f-idea">Ceritain ide game lu</label><input id="f-idea" name="idea" maxlength="500" required placeholder="mis. tebak istilah kantor, kubu lawan boleh nyuri poin">
     <button class="btn xl">Rancang game</button>
     ${me.custom_games.map((g) => `<div class="row"><span style="flex:1">${esc(g.name)}</span><button type="button" class="btn sm del" data-act="editGame" data-arg="${esc(g.id)}">Ubah</button><button type="button" class="btn sm del" data-act="delGame" data-arg="${esc(g.id)}">Hapus</button></div>`).join('')}
-  </form>${editorHtml()}` : `
+  </form>` : `
   <div class="card">
     <h2>Game custom</h2>
     <p>Tulis ide game lu, AI rancang aturannya, terus lu bisa ubah sebelum dimainin.</p>
@@ -262,11 +311,6 @@ function keepForm() {
 async function refresh() {
   me = await api('/me');
   form.players = Math.min(form.players, me.plan.players);
-  if (!games.length) await recommend();
-}
-async function recommend() {
-  games = (await api('/recommend', { method: 'POST', json: { players: +form.players || 2, duration_min: +form.duration_min || 20, event_type: form.event_type } })).games;
-  if (!me.custom_games.some((g) => g.id === form.game_id)) form.game_id = games[0]?.id || '';
 }
 
 // Kecilin gambar di HP dulu biar upload cepat. Hasilnya selalu JPG, format apa pun yang dipilih.
@@ -299,36 +343,51 @@ const forms = {
   async consent() { await api('/me/consent', { method: 'POST' }); await refresh(); },
   async room() {
     const body = new FormData();
-    Object.entries(form).forEach(([k, v]) => body.append(k, v));
-    if (file) body.append('file', file);
+    const { topic, text, ...rest } = form;
+    Object.entries(rest).forEach(([k, v]) => body.append(k, v));
+    if (gameById(form.game_id)?.needs_content !== false) {
+      body.append('topic', topic);
+      body.append('text', text);
+      if (file) body.append('file', file);
+    }
     room = await api('/rooms', { method: 'POST', body });
     await refresh();
   },
   async custom(d) {
     const g = await api('/custom-games', { method: 'POST', json: d });
-    form.game_id = editId = g.id;
     await refresh();
-    notice(`Game "${g.name}" siap dan udah kepilih di form. Aturannya bisa lu ubah di bawah.`);
-    toView('editor');
+    acts.editGame(g.id);
+    notice(`Game "${g.name}" siap. Cek aturannya, terus simpan buat bikin room.`);
   },
   async spec({ host, peserta, rules, ...d }) {
     await api('/custom-games/' + editId, { method: 'POST', json: { ...d, roles: { host, peserta }, rules: rules.split('\n').filter((r) => r.trim()) } });
     form.game_id = editId;
     editId = '';
     await refresh();
-    notice('Game disimpan dan udah kepilih di form.');
+    notice('Game disimpan. Tinggal bikin room.');
+    toView('create');
   },
   async chat({ message }) {
     chat.push({ role: 'user', content: message });
-    draft = ''; thinking = true;
+    draft = ''; thinking = [];
     render();
     toView('f-chat', 'nearest');
+    let r;
     try {
-      const messages = chat.slice(-10).map((m) => ({ role: m.role, content: m.content + (m.proposal?.name ? ` [usulan: ${m.proposal.name}]` : '') }));
-      const r = await api('/chat', { method: 'POST', json: { messages, players: +form.players || 12, duration_min: +form.duration_min || 20, event_type: form.event_type, topic: form.topic, material: (file?.name || '').slice(0, 120) } });
-      chat.push({ role: 'assistant', content: r.reply, proposal: r.proposal });
-      if (r.left <= 3) notice(r.left ? `Sisa ${r.left} pesan chat hari ini.` : 'Jatah chat hari ini habis. Lu masih bisa bikin room lewat form.');
-    } catch (e) { chat.pop(); draft = message; throw e; } finally { thinking = false; render(); toView('f-chat', 'nearest'); }
+      const messages = chat.slice(-10).map((m) => ({ role: m.role, content: m.content + (m.proposal?.games ? ` [usulan: ${m.proposal.games.map((g) => g.name).join(', ')}]` : '') }));
+      const json = { messages, players: +form.players || 12, duration_min: +form.duration_min || 20, event_type: form.event_type, topic: form.topic, material: (file?.name || '').slice(0, 120) };
+      await api('/chat', { method: 'POST', json, onLine(x) {
+        if (x.done) r = x.done;
+        else if (x.step) { thinking.push(x.step); if ($('steps')) $('steps').innerHTML = stepsHtml(thinking); }
+      } });
+      if (!r) throw new Error('Jawabannya keputus di tengah jalan. Coba kirim lagi.');
+      chat.push({ role: 'assistant', content: r.reply, proposal: r.proposal, by_ai: r.by_ai, steps: thinking });
+      if (r.left <= 3) notice(r.left ? `Sisa ${r.left} pesan chat hari ini.` : 'Jatah chat hari ini habis. Lu masih bisa pilih game sendiri dari menu.');
+    } catch (e) { chat.pop(); draft = message; throw e; } finally {
+      thinking = null;
+      render();
+      if (r) setTimeout(() => [...document.querySelectorAll('.msg.user')].at(-1)?.scrollIntoView({ behavior: 'smooth' }), 0);
+    }
   },
 };
 
@@ -336,15 +395,24 @@ const toView = (id, block = 'start') => setTimeout(() => $(id)?.scrollIntoView({
 
 const acts = {
   contoh(text) { draft = text; setTimeout(() => $('f-chat')?.focus(), 0); },
-  async chatRoom(i) {
-    const { game_id, players, duration_min, event_type, topic } = chat[i].proposal;
-    Object.assign(form, { game_id, players, duration_min, event_type, topic });
+  openMenu() { view = 'menu'; form.game_id = editId = ''; toView('menu'); },
+  toChat() { view = 'chat'; editId = ''; toView('main'); },
+  pickGame(id) {
+    const g = gameById(id);
+    form.game_id = id;
+    form.players = Math.min(Math.max(+form.players || 12, g.min || 2), g.max || g.max_players, me.plan.players);
+    toView('create');
+  },
+  async chatRoom(arg) {
+    const [i, n] = arg.split('.');
+    const { games, players, duration_min, event_type, topic } = chat[i].proposal;
+    Object.assign(form, { game_id: games[n].game_id, players, duration_min, event_type, topic });
     await forms.room();
     toView('room');
   },
   chatCustom: (i) => forms.custom({ idea: chat[i].proposal.idea }),
-  editGame(id) { editId = id; toView('editor'); },
-  closeEditor() { editId = ''; },
+  editGame(id) { view = 'menu'; editId = id; toView('editor'); },
+  closeEditor() { form.game_id = editId; editId = ''; },
   async login(p) {
     try { await A.signInWithPopup(auth, PROVIDERS[p][1](A)); } catch (e) {
       if (['auth/popup-closed-by-user', 'auth/cancelled-popup-request'].includes(e.code)) return;
@@ -436,15 +504,10 @@ document.addEventListener('submit', (e) => {
     if (f.dataset.form === 'room') setTimeout(() => $('room')?.scrollIntoView({ behavior: 'smooth' }), 0);
   }, f.querySelector('button:not([type=button])'));
 });
-// Jumlah pemain, durasi, dan jenis acara nentuin urutan rekomendasi game.
-// Cuma daftar game yang diganti, bukan seluruh form, biar klik "Bikin room" yang memicu change ini ga hilang.
-document.addEventListener('change', async (e) => {
-  if (e.target.id === 'f-chatfile' && e.target.files[0]) { file = e.target.files[0]; if (!busy) { keepForm(); render(); } return; }
-  if (busy || !['players', 'duration_min', 'event_type'].includes(e.target.name) || !e.target.checkValidity()) return;
-  keepForm();
-  try { await recommend(); } catch (err) { console.error(err); return; }
-  const list = document.querySelector('.choices');
-  if (list && !busy) list.innerHTML = choicesHtml();
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'f-chatfile' || !e.target.files[0]) return;
+  file = e.target.files[0];
+  if (!busy) { keepForm(); render(); }
 });
 
 window.addEventListener('hashchange', () => { if (me && location.hash !== '#harga') run(syncView); });
@@ -464,7 +527,7 @@ async function boot() {
     return;
   } finally { clearTimeout(slow); }
   A.onAuthStateChanged(auth, async (user) => {
-    me = null; games = []; room = null; file = null; payId = ''; admin = null; chat = []; draft = ''; editId = '';
+    me = null; view = 'chat'; room = null; file = null; payId = ''; admin = null; chat = []; draft = ''; editId = '';
     try {
       if (user) {
         await refresh();

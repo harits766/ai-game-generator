@@ -1,5 +1,6 @@
 """Tes API produk berbayar: login, kuota, paket, dan alur bayar Midtrans (Midtrans-nya dipalsukan)."""
 import hashlib
+import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -7,11 +8,13 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
+from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
 from api import auth, billing, chat, db, entitlements, feedback, main, settings
 from core import agent, library, llm
-from core.catalog import MENU_GAMES, get_game
+from core.catalog import get_game
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PROJECT = settings.FIREBASE_PROJECT_ID
@@ -410,71 +413,137 @@ def test_game_without_content_is_free(env):
 
 
 # ------------------------------------------------------------------ chat Game Master & editor game custom
-def ask(c, *texts, uid="host1", **form):
+def post_chat(c, *texts, uid="host1", **form):
     msgs = [{"role": "user" if i % 2 == 0 else "assistant", "content": t} for i, t in enumerate(texts)]
     return c.post("/api/chat", headers=h(uid), json={"messages": msgs, **form})
 
 
-def fake_ai(monkeypatch, **turn):
+def ask(c, *texts, **kw):
+    """Return (langkah, jawaban) dari baris-baris NDJSON."""
+    lines = [json.loads(x) for x in post_chat(c, *texts, **kw).text.splitlines()]
+    assert [set(x) for x in lines] == [{"step"}] * (len(lines) - 1) + [{"done"}]
+    return [x["step"] for x in lines[:-1]], lines[-1]["done"]
+
+
+class FakeModel(GenericFakeChatModel):
+    def bind_tools(self, tools, **kw):
+        return self
+
+
+def fake_ai(monkeypatch, *turns):
+    """Model palsu, tapi agent, middleware, dan tools-nya asli. Tiap turn = teks, atau daftar (tool, argumen)."""
     calls = []
+
+    def replies():
+        for t in turns:
+            calls.append(t)
+            yield AIMessage(t) if isinstance(t, str) else AIMessage("", tool_calls=[
+                {"name": n, "args": a, "id": f"{len(calls)}-{i}"} for i, (n, a) in enumerate(t)])
+        raise RuntimeError("model mati")
+    model = FakeModel(messages=replies())
     monkeypatch.setattr(chat, "provider_names", lambda: ["gemini"])
-    monkeypatch.setattr(chat, "structured", lambda schema, system, prompt, **kw: (
-        calls.append(prompt), (chat.Turn(**turn) if turn else None, "gemini"))[1])
+    monkeypatch.setattr(chat, "chat_models", lambda *a, **k: [model])
     return calls
 
 
-def test_chat_proposes_but_never_creates_room(env, monkeypatch):
-    calls = fake_ai(monkeypatch, reply="Coba Kata Terlarang", action="room", game_id="tabu_kilat", players=14)
-    r = ask(env, "arisan 14 orang", topic="masakan").json()
-    assert r["by_ai"] and len(calls) == 1
-    assert r["proposal"] | {"desc": ""} == {"kind": "room", "game_id": "tabu_kilat", "name": "Kata Terlarang", "desc": "",
-                                            "players": 14, "duration_min": 20, "event_type": "komunitas", "topic": "masakan"}
+def search(**need):
+    return [("cari_game", need), ("cek_tren", {}), ("cek_penilaian", {})]
+
+
+def pick(*ids, **more):
+    return [("rekomendasikan", {"balasan": "Ini tiga pilihannya.", "pilihan": [{"game_id": i, "alasan": f"alasan {i}"} for i in ids], **more})]
+
+
+def ids(answer):
+    return [g["game_id"] for g in answer["proposal"]["games"]]
+
+
+def test_chat_agent_recommends_three_but_never_creates_room(env, monkeypatch):
+    calls = fake_ai(monkeypatch, search(players=14), pick("tabu_kilat", "kibul", "bingo", players=14))
+    steps, r = ask(env, "arisan 14 orang", topic="masakan")
+    assert r["by_ai"] and len(calls) == 2                        # tool penutup ga manggil model lagi
+    steps = sorted(steps)                                        # tiga tools jalan barengan, urutan selesainya bebas
+    assert len(steps) == 3 and "banyak dicari" in steps[0] and "penilaian" in steps[1]
+    assert steps[2].startswith("Nyaring 15 game buat 14 pemain, 20 menit")
+    p = r["proposal"]
+    assert ids(r) == ["tabu_kilat", "kibul", "bingo"] and p["games"][0]["name"] == "Kata Terlarang"
+    assert p["games"][0]["why"] == "alasan tabu_kilat" and (p["players"], p["topic"]) == (14, "masakan")
     assert me(env)["plan"]["left"] == 3
 
 
-def test_chat_ignores_made_up_game_and_bad_numbers(env, monkeypatch):
-    fake_ai(monkeypatch, reply="ok", action="room", game_id="c_punya_orang", players=9999, event_type="konser")
-    p = ask(env, "bikin game").json()["proposal"]
-    assert get_game(p["game_id"]) and p["players"] == 60 and p["event_type"] == "komunitas"
+def test_chat_steps_only_show_tools_that_ran(env, monkeypatch):
+    fake_ai(monkeypatch, [("cek_tren", {})], pick("kibul", "bingo", "adu_receh"))
+    steps, _ = ask(env, "yang lagi rame dong")
+    assert len(steps) == 1 and "banyak dicari" in steps[0]
+    fake_ai(monkeypatch, "Acaranya buat siapa?")
+    steps, r = ask(env, "halo")
+    assert steps == [] and r["reply"] == "Acaranya buat siapa?" and r["by_ai"] and r["proposal"] is None
 
 
-def test_chat_when_no_game_fits_the_form(env):
-    assert ask(env, "bikin game dong", players=2).json()["proposal"]["kind"] == "room"
+def test_chat_replaces_games_that_dont_exist_or_dont_fit(env, monkeypatch):
+    fake_ai(monkeypatch, pick("c_punya_orang", "undercover", "kuis_kilat", "kuis_kilat", players=9999, event_type="konser"))
+    _, r = ask(env, "bikin game")
+    p = r["proposal"]
+    assert ids(r)[0] == "kuis_kilat" and len(set(ids(r))) == 3
+    assert all(get_game(g)["max_players"] >= 60 for g in ids(r)) and p["players"] == 60 and p["event_type"] == "komunitas"
 
 
-def test_chat_works_without_ai(env, monkeypatch):
-    fake_ai(monkeypatch)                          # AI dipanggil tapi gagal
-    r = ask(env, "gathering kantor 12 orang 30 menit topik keamanan data").json()
-    assert not r["by_ai"] and r["proposal"]["duration_min"] == 30 and r["proposal"]["topic"] == "keamanan data"
-    p = ask(env, "anak magang 9 orang, setengah jam. temanya budaya kerja").json()["proposal"]
+def test_chat_custom_idea(env, monkeypatch):
+    fake_ai(monkeypatch, [("rancang_game", {"balasan": "Gas", "ide": "balapan istilah kantor"})])
+    _, r = ask(env, "gua punya ide")
+    assert r["proposal"] == {"kind": "custom", "idea": "balapan istilah kantor"}
+
+
+def test_chat_agent_stuck_or_dead_falls_back(env, monkeypatch):
+    calls = fake_ai(monkeypatch, *[search()] * 9)                # nyari terus, ga pernah milih
+    steps, r = ask(env, "gathering 12 orang")
+    assert len(calls) <= chat.MAX_CALLS and not r["by_ai"] and len(ids(r)) == 3 and steps
+    fake_ai(monkeypatch)                                         # langsung mati
+    steps, r = ask(env, "gathering 12 orang")
+    assert len(steps) == 1 and not r["by_ai"] and len(ids(r)) == 3
+
+
+def test_chat_works_without_ai(env):
+    _, r = ask(env, "gathering kantor 12 orang 30 menit topik keamanan data")
+    p = r["proposal"]
+    assert not r["by_ai"] and (p["duration_min"], p["topic"]) == (30, "keamanan data") and len(ids(r)) == 3
+    p = ask(env, "anak magang 9 orang, setengah jam. temanya budaya kerja")[1]["proposal"]
     assert (p["duration_min"], p["topic"]) == (30, "budaya kerja")
-    other = ask(env, "kantor 12 orang", r["reply"], "yang lain dong").json()
-    assert other["proposal"]["game_id"] != r["proposal"]["game_id"]
-    assert ask(env, "halo").json()["proposal"] is None
-    assert ask(env, "gua punya ide game baru, balapan jawab").json()["proposal"]["kind"] == "custom"
+    shown = f"{r['reply']} [usulan: {', '.join(g['name'] for g in r['proposal']['games'])}]"
+    assert not set(ids(ask(env, "kantor 12 orang", shown, "yang lain dong")[1])) & set(ids(r))
+    assert ask(env, "halo")[1]["proposal"] is None
+    assert ask(env, "gua punya ide game baru, balapan jawab")[1]["proposal"]["kind"] == "custom"
+    assert len(ids(ask(env, "bikin game dong", players=2)[1])) == 3
+    for said, gid in (("main werewolf dong", "werewolf"), ("mau truth or dare", "truth_or_dare"), ("bikin undercover", "undercover"),
+                      ("gas kata terlarang", "tabu_kilat"), ("main tts yuk", "teka_teki_silang")):
+        assert ids(ask(env, said)[1])[0] == gid
+    assert env.post("/api/chat", headers=h(), json={"messages": [{"role": "user", "content": " "}]}).status_code == 422
 
 
-def test_chat_offers_menu_games(env, monkeypatch):
-    calls = fake_ai(monkeypatch, reply="Coba Malam Serigala", action="room", game_id="werewolf")
-    p = ask(env, "game buat 12 orang").json()["proposal"]
-    assert p["game_id"] == "werewolf" and p["name"] == "Malam Serigala"
-    assert all(g["name"] in calls[0] for g in MENU_GAMES)
-    fake_ai(monkeypatch)                          # tanpa AI, nama umum yang diketik host tetap nyambung
-    for said, gid in (("main werewolf dong", "werewolf"), ("mau truth or dare", "truth_or_dare"),
-                      ("bikin undercover", "undercover"), ("gas kata terlarang", "tabu_kilat"), ("main tts yuk", "teka_teki_silang")):
-        r = ask(env, said).json()
-        assert r["proposal"]["game_id"] == gid
-    assert "undercover" not in ask(env, "bikin undercover").json()["reply"].lower()
+def test_chat_search_result_fits_in_the_prompt():
+    own = [{**agent.TEMPLATE, "id": f"c_{i}", "name": f"Game {i}"} for i in range(3)]
+    found = chat.Tools(chat.ChatIn(messages=[{"role": "user", "content": "x"}]), own).cari_game()
+    assert len(found["game"]) == 18 and len(json.dumps(found, ensure_ascii=False)) < 6000      # batas di to_langchain_tools
 
 
 def test_chat_limits(env, monkeypatch):
-    calls = fake_ai(monkeypatch, reply="hai", action="chat")
+    used = []
+    monkeypatch.setattr(chat, "provider_names", lambda: ["gemini"])
+    monkeypatch.setattr(chat, "chat_models", lambda *a: [])
+    monkeypatch.setattr(chat, "stream_agent", lambda *a: iter([used.append(1) or {"text": "hai"}]))
     monkeypatch.setattr(settings, "CHAT_DAILY_TOTAL", 5)
     with ThreadPoolExecutor(8) as ex:
-        codes = list(ex.map(lambda _: ask(env, "halo").status_code, range(20)))
+        codes = list(ex.map(lambda _: post_chat(env, "halo").status_code, range(20)))
     assert codes.count(200) == 15 and codes.count(429) == 5
-    assert len(calls) == 5                         # sisanya dijawab tanpa AI
-    assert ask(env, "halo", uid="baru").status_code == 403
+    assert len(used) == 5                          # sisanya dijawab tanpa AI
+    assert post_chat(env, "halo", uid="baru").status_code == 403
+
+
+def test_options_list_every_menu_game(env):
+    o = env.get("/api/options").json()
+    assert len(o["games"]) == 15 and [g["rank"] for g in o["games"][:3]] == [1, 2, 3] and o["games"][-1]["rank"] is None
+    assert [g["id"] for g in o["games"] if not g["needs_content"]] == ["werewolf"]
+    assert room(env, game_id="werewolf", players=2).status_code == 422
 
 
 def test_edit_custom_game(env):

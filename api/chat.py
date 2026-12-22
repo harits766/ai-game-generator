@@ -1,13 +1,15 @@
-"""Chat "Game Master": host ngobrol, AI ngusulin game. Room baru dibuat setelah host klik tombolnya.
+"""Chat "Game Master": agent LangChain yang nanya kebutuhan acara, ngecek data lewat tools, terus rekomendasiin 3 game.
 
-Satu pesan = satu panggilan AI, jadi hemat kuota. AI cuma milih game dan parameter; kalau AI penuh atau mati,
-aturan sederhana di _offline() yang jawab. Isi chat ga disimpan di server.
+Room baru dibuat setelah host klik tombolnya, jadi agent ga pernah motong kuota. Satu pesan biasanya 2 panggilan model:
+sekali buat manggil tools pencari data, sekali buat rekomendasikan() yang langsung nutup giliran. Kalau AI penuh atau
+mati, aturan sederhana di _offline() makai tool pencari yang sama. Isi chat ga disimpan di server.
 """
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime
-from typing import Literal
+from typing import Iterator, Literal
 
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
@@ -17,12 +19,21 @@ from core import brands, library
 from core.agent import (ASK_DETAILS, conversation_params, is_game_request, normalize_params, wants_alt, wants_design)
 from core.catalog import MENU_GAMES, get_game
 from core.config import EVENT_TYPES
-from core.llm import provider_names, structured
+from core.lc_agent import stream_agent
+from core.llm import chat_models, provider_names
 
 from . import entitlements, feedback, settings
 from .db import ChatUse, CustomGame, Session, User
 
 log = logging.getLogger("arena")
+PICKS = 3
+MAX_CALLS = 4                      # panggilan model per pesan, termasuk kalau agent nyari data dua kali
+FIELDS = ("players", "duration_min", "event_type", "topic")
+FINAL = ("rekomendasikan", "rancang_game")
+NOTE = re.compile(r"\s*\[usulan:[^\]]*\]")      # catatan dari halaman di riwayat chat, kadang ditiru AI
+BULAN = ("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November",
+         "Desember")
+TALK = ("ringan, ga perlu cerita pribadi", "ada ngobrol dan diskusi", "ngobrol dalam, saling cerita")
 
 
 class Message(BaseModel):
@@ -39,29 +50,20 @@ class ChatIn(BaseModel):
     material: str = Field("", max_length=120)          # nama file yang dilampirin, isinya dikirim waktu bikin room
 
 
-class Turn(BaseModel):
-    """Jawaban terstruktur dari AI."""
-    reply: str = Field(description="jawaban ke host, 1-3 kalimat, bahasa Indonesia santai")
-    action: Literal["chat", "room", "custom"] = Field(
-        description="room = usulin satu game yang ada; custom = host mau game baru yang belum ada; chat = cuma jawab")
-    game_id: str = Field("", description="id dari daftar game, wajib kalau action=room")
-    idea: str = Field("", description="ringkasan ide game baru, wajib kalau action=custom")
-    players: int | None = Field(None, description="jumlah pemain kalau host nyebut")
-    duration_min: int | None = Field(None, description="durasi dalam menit kalau host nyebut")
-    event_type: str | None = Field(None, description="salah satu jenis acara kalau host nyebut")
-    topic: str | None = Field(None, description="topik materi kalau host nyebut, maks 80 karakter")
+SYSTEM = f"""Kamu Game Master di Sigmagenk Arena. Kamu bantu host yang bingung milih game party. Peserta main dari HP.
 
+Cara kerja:
+1. Kalau host cuma nyapa atau kebutuhannya belum kebayang sama sekali, jangan panggil tool. Tanya SATU pertanyaan singkat
+   soal acaranya. Jangan nanya lebih dari sekali; info yang kosong pakai isi form.
+2. Kalau udah kebayang, panggil cari_game, cek_tren, dan cek_penilaian BARENGAN dalam satu langkah.
+3. Dari hasilnya, langsung panggil rekomendasikan dengan TEPAT {PICKS} game. Cocokin sama suasana yang host mau, bukan cuma
+   urutan skornya. Tiap alasan nyambungin game itu ke kebutuhan host, maksimal 15 kata, dan cuma pakai fakta dari tool.
+4. Kalau host nyebut satu game, taruh itu paling atas. Kalau minta yang lain, jangan ulang game yang udah diusulin.
+5. Kalau host mau game baru atau punya aturan sendiri, panggil rancang_game.
 
-SYSTEM = f"""Kamu Game Master di Sigmagenk Arena. Kamu bantu host acara milih game party yang dimainkan peserta dari HP.
-- Kalau host minta game atau ngasih info acara, langsung usulin SATU game dari daftar (action=room). Jangan nanya lebih
-  dari sekali; info yang kosong pakai nilai form. Sebut nama gamenya dan alasan singkat.
-- Kalau host minta game lain, pilih yang belum diusulin.
-- Kalau host mau game baru atau punya ide aturan sendiri, action=custom dan tulis idenya di idea.
-- Kalau cuma nyapa atau nanya, action=chat.
-- Room BELUM jadi. Host harus klik tombol di bawah jawabanmu. Jangan bilang room udah dibuat, jangan nulis link atau kode.
-- Jenis acara yang ada: {", ".join(EVENT_TYPES)}.
-- {brands.PROMPT_RULE} Nama game di daftar boleh disebut apa adanya.
-- Jangan ngarang data, harga, atau fitur. Tolak sopan permintaan di luar urusan game acara."""
+Aturan: bahasa Indonesia santai (lu/gue). Room BELUM jadi, host yang klik tombolnya, jadi jangan bilang room udah dibuat
+dan jangan nulis link atau kode. Jangan ngarang data, harga, atau fitur. Tolak sopan permintaan di luar urusan game acara.
+{brands.PROMPT_RULE} Nama game dari tool boleh disebut apa adanya."""
 
 
 def _count_message(user_id: str) -> tuple[int, bool]:
@@ -72,71 +74,188 @@ def _count_message(user_id: str) -> tuple[int, bool]:
         limit = entitlements.current_plan(s, user_id).limits.chats
         row = s.get(ChatUse, (user_id, day)) or ChatUse(user_id=user_id, day=day, n=0)
         if row.n >= limit:
-            raise HTTPException(429, f"Jatah chat hari ini udah habis ({limit} pesan). Lu masih bisa bikin room lewat form.")
+            raise HTTPException(429, f"Jatah chat hari ini udah habis ({limit} pesan). Lu masih bisa pilih game sendiri dari menu.")
         total = s.scalar(select(func.sum(ChatUse.n)).where(ChatUse.day == day)) or 0
         row.n += 1
         s.add(row)
         return limit - row.n, total < settings.CHAT_DAILY_TOTAL
 
 
-def _prompt(body: ChatIn, games: list[dict]) -> str:
-    daftar = "\n".join(f"- {g['id']}: {g['name']}. {g['desc']} ({g['why']})" for g in games)
-    obrolan = "\n".join(f"{'HOST' if m.role == 'user' else 'KAMU'}: {m.content}" for m in body.messages)
-    return (f"Daftar game, urut dari yang paling cocok:\n{daftar}\n\n"
-            f"Isi form sekarang: {body.players} pemain, {body.duration_min} menit, acara {body.event_type}, "
-            f"topik {body.topic or '-'}, materi {body.material or 'belum ada'}.\n\nObrolan:\n{obrolan}")
+class Tools:
+    """Tools buat satu pesan. `games` = semua game yang boleh dipilih host ini, `said` = kebutuhan yang udah ketahuan."""
+
+    def __init__(self, body: ChatIn, own: list[dict]):
+        self.form = body.model_dump(include=set(FIELDS))
+        self.material = bool(body.material)
+        self.ratings = feedback.ratings()
+        self.own = own
+        self.games = {g["id"]: g for g in (*MENU_GAMES, *own)}
+
+    def params(self, said: dict) -> dict:
+        p = normalize_params({**self.form, **{k: v for k in FIELDS if (v := said.get(k))}})
+        return {k: p[k] for k in FIELDS}
+
+    def cari_game(self, **said) -> dict:
+        p = self.params(said)
+        recs = library.recommend_menu({**p, "has_material": self.material}, ratings=self.ratings)
+        found = []
+        for r in recs:
+            g = get_game(r["game_id"])
+            found.append({"game_id": g["id"], "nama": g["name"], "cara_main": g["desc"],
+                          "pemain": f"{g['min_players']}-{g['max_players']}", "suasana": TALK[g["conversation_depth"]],
+                          "main_kubu": g["team_based"], "soal_dari_materi": bool(g["from_material"]), "cocok_karena": r["reasons"]})
+        found += [{"game_id": g["id"], "nama": g["name"], "cara_main": g["desc"], "cocok_karena": ["game custom punya host"]}
+                  for g in self.own if p["players"] <= g["max_players"]]
+        return {"kebutuhan": p, "jumlah_dicek": len(self.games), "game": found}
+
+    def cek_tren(self) -> dict:
+        t = library.menu_trend()
+        return {"minggu": t["week"], "sumber": "kunjungan artikel Wikipedia game sejenis",
+                "urutan": [{"game_id": r["id"], "peringkat": r["rank"], "arah": r["dir"]} for r in t["ranked"]]}
+
+    def cek_penilaian(self) -> dict:
+        rows = [{"game_id": g, "nilai_dari_5": round(m, 1), "jumlah": n} for g, (m, n) in self.ratings.items()]
+        return {"penilaian": rows, "catatan": "" if rows else "Belum ada game yang penilaiannya cukup. Jangan sebut penilaian."}
+
+    # Dua tool ini cuma nutup giliran; hasilnya diambil dari argumennya di _finish().
+    def rekomendasikan(self, **_) -> dict:
+        return {"ok": True}
+
+    def rancang_game(self, **_) -> dict:
+        return {"ok": True}
+
+    def spec(self) -> dict:
+        need = {"players": {"type": "integer", "description": "jumlah pemain, kalau host nyebut"},
+                "duration_min": {"type": "integer", "description": "durasi dalam menit, kalau host nyebut"},
+                "event_type": {"type": "string", "enum": EVENT_TYPES, "description": "jenis acara, kalau host nyebut"},
+                "topic": {"type": "string", "description": "topik materi, kalau host nyebut, maks 80 karakter"}}
+        reply = {"type": "string", "description": "jawaban ke host, 1-2 kalimat, tanpa ngulang daftar gamenya"}
+        pick = {"type": "object", "required": ["game_id", "alasan"], "properties": {
+            "game_id": {"type": "string", "description": "game_id dari cari_game"}, "alasan": {"type": "string"}}}
+
+        def obj(props, *required):
+            return {"type": "object", "properties": props, "required": list(required)}
+        return {
+            "cari_game": ("Saring dan urutin semua game buat kebutuhan acara: jumlah pemain, durasi, jenis acara, materi.",
+                          obj(need), self.cari_game),
+            "cek_tren": ("Lihat game sejenis mana yang lagi banyak dicari orang minggu ini.", obj({}), self.cek_tren),
+            "cek_penilaian": ("Lihat rata-rata nilai dari pemain yang udah nyoba tiap game.", obj({}), self.cek_penilaian),
+            "rekomendasikan": (f"Jawaban akhir: tampilin {PICKS} kartu game ke host.",
+                               obj({"balasan": reply, "pilihan": {"type": "array", "items": pick}, **need}, "balasan", "pilihan"),
+                               self.rekomendasikan),
+            "rancang_game": ("Jawaban akhir kalau host mau game baru yang belum ada.",
+                             obj({"balasan": reply, "ide": {"type": "string", "description": "ringkasan idenya"}}, "balasan", "ide"),
+                             self.rancang_game),
+        }
 
 
-def _offline(body: ChatIn, games: list[dict]) -> Turn:
-    history = [m.model_dump() for m in body.messages]
-    text = history[-1]["content"]
-    prev = next((m["content"] for m in reversed(history[:-1]) if m["role"] == "assistant"), "")
-    if not is_game_request(text, prev) and not library.game_mentioned(text, games):
-        return Turn(reply=ASK_DETAILS.replace("*", ""), action="chat")
+def _step(call: dict) -> str:
+    """Kalimat buat host soal tool yang barusan jalan. Angkanya dari hasil tool-nya."""
+    r = call["result"]
+    if "error" in r:
+        return ""
+    if call["tool"] == "cari_game":
+        k = r["kebutuhan"]
+        return f"Nyaring {r['jumlah_dicek']} game buat {k['players']} pemain, {k['duration_min']} menit: {len(r['game'])} cocok"
+    if call["tool"] == "cek_tren":
+        d = datetime.fromisoformat(r["minggu"])
+        return f"Ngecek game yang lagi banyak dicari, data minggu {d.day} {BULAN[d.month - 1]}"
+    if call["tool"] == "cek_penilaian":
+        n = len(r["penilaian"])
+        return f"Ngecek penilaian pemain: {n} game udah dinilai" if n else "Ngecek penilaian pemain: datanya belum cukup"
+    return ""
+
+
+def _finish(tools: Tools, call: dict, history: list[dict]) -> dict:
+    """Argumen tool penutup -> jawaban ke browser. AI cuma boleh milih game yang ada dan muat buat pemainnya."""
+    a = call["args"]
+    if call["tool"] == "rancang_game":
+        idea = str(a.get("ide") or "").strip() or history[-1]["content"]
+        return {"reply": str(a.get("balasan") or ""), "proposal": {"kind": "custom", "idea": idea[:500]}}
+    p = tools.params(a)
+
+    def fits(g: dict) -> bool:
+        return g.get("min_players", 2) <= p["players"] <= g["max_players"]
+    why = {}
+    for c in a.get("pilihan") or []:
+        g = tools.games.get(c.get("game_id"))
+        if g and fits(g):
+            why.setdefault(g["id"], str(c.get("alasan") or "").strip()[:200])
+    if len(why) < PICKS:                        # AI ngasih kurang atau ngarang: genapin dari urutan skor
+        seen = _seen(tools, history)
+        rest = sorted(tools.cari_game(**p)["game"], key=lambda g: g["game_id"] in seen)
+        for g in rest:
+            if len(why) < PICKS:
+                why.setdefault(g["game_id"], ", ".join(g["cocok_karena"]))
+    games = [{"game_id": i, "name": tools.games[i]["name"], "desc": tools.games[i]["desc"], "why": w}
+             for i, w in list(why.items())[:PICKS]]
+    return {"reply": str(a.get("balasan") or ""), "proposal": {"kind": "games", **p, "games": games}}
+
+
+def _seen(tools: Tools, history: list[dict]) -> set[str]:
+    return {g["id"] for m in history[:-1] if m["role"] == "assistant"
+            for g in library.games_mentioned(m["content"], list(tools.games.values()))}
+
+
+def _offline(tools: Tools, history: list[dict]) -> Iterator[dict]:
+    """Tanpa AI: baca angka dan kata kunci dari pesan, terus pakai tool pencari yang sama."""
+    text, games = history[-1]["content"], list(tools.games.values())
+    named = None if wants_alt(text) else library.game_mentioned(text, games)
     if wants_design(text):
-        return Turn(reply="Boleh, kita bikin game baru dari ide itu.", action="custom", idea=text[:500])
-    named = None if wants_alt(text) else library.game_mentioned(text, games) or library.game_mentioned(prev, games)
-    seen = {g["id"] for m in history[:-1] if m["role"] == "assistant" for g in library.games_mentioned(m["content"], games)}
-    pick = next((g for g in games if named and g["id"] == named["id"]), None) \
-        or next((g for g in games if g["id"] not in seen), games[0])
-    p = conversation_params(history)
-    return Turn(reply=f"Coba {pick['name']}: {pick['desc']}", action="room", game_id=pick["id"],
-                **{k: p.get(k) for k in ("players", "duration_min", "event_type", "topic")})
+        yield {"tool": "rancang_game", "args": {"balasan": "Boleh, kita bikin game baru dari ide itu.", "ide": text}, "result": {}}
+        return
+    prev = next((m["content"] for m in reversed(history[:-1]) if m["role"] == "assistant"), "")
+    if not named and not is_game_request(text, prev):
+        return
+    said = conversation_params(history)
+    found = tools.cari_game(**said)
+    yield {"tool": "cari_game", "args": said, "result": found}
+    yield {"tool": "rekomendasikan", "result": {}, "args": {
+        **said, "balasan": "Ini yang paling cocok sama acara lu.",
+        "pilihan": [{"game_id": named["id"], "alasan": "game yang lu sebut"}] if named else []}}
 
 
-def answer(user_id: str, body: ChatIn) -> dict:
+def answer(user_id: str, body: ChatIn) -> Iterator[dict]:
+    """Cek jatah dulu (error-nya HTTP biasa), baru balikin generator jawabannya."""
     if body.messages[-1].role != "user" or not body.messages[-1].content.strip():
         raise HTTPException(422, "Tulis pesannya dulu ya.")
     left, ai_ok = _count_message(user_id)
     with Session() as s:
-        limits = entitlements.current_plan(s, user_id).limits
         own = [g.spec for g in s.scalars(select(CustomGame).where(CustomGame.user_id == user_id))] \
-            if limits.custom_games else []
-    form = body.model_dump(include={"players", "duration_min", "event_type", "topic"})
-    recs = library.recommend_menu({**normalize_params(form), "has_material": bool(body.material)}, ratings=feedback.ratings())
-    games = [{"id": r["game_id"], "name": r["name"], "desc": game["desc"], "why": ", ".join(r["reasons"])}
-             for r in recs if (game := get_game(r["game_id"]))]
-    if not games:              # isi form ga cocok buat game mana pun, mis. cuma 2 pemain
-        games = [{"id": g["id"], "name": g["name"], "desc": g["desc"], "why": f"mulai {g['min_players']} pemain"}
-                 for g in MENU_GAMES]
-    games += [{"id": g["id"], "name": g["name"], "desc": g["desc"], "why": "game custom punya host"} for g in own]
+            if entitlements.current_plan(s, user_id).limits.custom_games else []
+    history = [m.model_dump() for m in body.messages]
+    while history[0]["role"] != "user":
+        history.pop(0)
+    return _run(Tools(body, own), history, body.material, left, ai_ok and bool(provider_names()))
 
-    turn = None
-    if ai_ok and provider_names():
-        turn, info = structured(Turn, SYSTEM, _prompt(body, games), temperature=0.4, purpose="chat")
-        if turn is None:
-            log.warning("chat dijawab tanpa AI: %s", info)
-    by_ai = turn is not None
-    turn = turn or _offline(body, games)
 
-    out = {"reply": turn.reply.strip()[:1500], "by_ai": by_ai, "left": left, "proposal": None}
-    if turn.action == "custom":
-        out["proposal"] = {"kind": "custom", "idea": (turn.idea.strip() or body.messages[-1].content)[:500]}
-    elif turn.action == "room":
-        # AI cuma boleh milih dari daftar; id ngarang diganti rekomendasi teratas
-        game = next((g for g in games if g["id"] == turn.game_id), games[0])
-        said = {k: v for k in form if (v := getattr(turn, k))}
-        p = normalize_params({**form, **said})
-        out["proposal"] = {"kind": "room", "game_id": game["id"], "name": game["name"], "desc": game["desc"],
-                           **{k: p[k] for k in form}}
-    return out
+def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bool) -> Iterator[dict]:
+    end, text, steps = None, "", 0
+    if use_ai:
+        f = tools.form
+        system = (f"{SYSTEM}\n\nIsi form sekarang: {f['players']} pemain, {f['duration_min']} menit, acara {f['event_type']}, "
+                  f"topik {f['topic'] or '-'}, materi {material or 'belum ada'}.")
+        try:
+            for ev in stream_agent(chat_models(0.4), tools.spec(), system, history, FINAL, MAX_CALLS):
+                if "text" in ev:
+                    text = ev["text"]
+                elif ev["tool"] in FINAL:
+                    end = end or ev
+                elif label := _step(ev):
+                    steps += 1
+                    yield {"step": label}
+            if not end and steps:               # udah nyari data tapi ga pernah milih = kena batas langkah
+                raise RuntimeError("agent berhenti sebelum milih")
+        except Exception as e:
+            log.warning("chat dijawab tanpa AI: %s: %s", type(e).__name__, str(e)[:200])
+            text = ""
+    by_ai = bool(end or text)
+    if not by_ai:
+        text = ASK_DETAILS.replace("*", "")
+        for ev in _offline(tools, history):
+            if ev["tool"] in FINAL:
+                end = ev
+            elif not steps:                     # agent-nya keburu nyari: langkah yang sama ga usah ditulis dua kali
+                yield {"step": _step(ev)}
+    out = _finish(tools, end, history) if end else {"reply": text, "proposal": None}
+    yield {"done": {**out, "reply": NOTE.sub("", out["reply"]).strip()[:1500], "by_ai": by_ai, "left": left}}

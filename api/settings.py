@@ -10,8 +10,8 @@ ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGIN
 # Akun Google yang boleh buka halaman admin. Bisa lebih dari satu, pisah pakai koma.
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
 # Total pesan chat per hari (semua host) yang boleh pakai AI. Lewat dari itu dijawab tanpa AI, biar jatah Gemini
-# gratis tetap kesisa buat bikin room.
-CHAT_DAILY_TOTAL = int(os.environ.get("CHAT_DAILY_TOTAL", "200"))
+# gratis tetap kesisa buat bikin room. Satu pesan biasanya 2 panggilan AI (nyari data, terus milih).
+CHAT_DAILY_TOTAL = int(os.environ.get("CHAT_DAILY_TOTAL", "100"))
 MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
 MIDTRANS_PRODUCTION = os.environ.get("MIDTRANS_PRODUCTION", "0") == "1"
 

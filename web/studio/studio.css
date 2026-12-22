@@ -8,11 +8,7 @@
 .studio h1 { font-size: clamp(2.5rem, 9vw, 4.25rem); line-height: .95; margin-bottom: 12px; }
 .studio .card { padding: 24px; margin: 16px 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
-.studio .choice { gap: 12px; font-size: var(--t-m); margin: 0; background: var(--bg2); }
-.choice:has(input:checked) { border-color: var(--tx); background: var(--card2); }
-.choice input, .consent input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--acc); }
-.choice > span { flex: 1; }
-.choice small { display: block; font-weight: 500; margin-top: 2px; }
+.consent input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--acc); }
 .consent { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; font-size: var(--t-m); }
 input[type=file] { padding: 9px 12px; }
 input[type=file]::file-selector-button { font: inherit; font-weight: 700; color: var(--tx); background: var(--card2); border: 0; border-radius: 4px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
@@ -35,11 +31,25 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 700; color:
 .msgs { display: grid; gap: 10px; margin: 16px 0; }
 .msg { max-width: 85%; padding: 10px 14px; border-radius: var(--r); background: var(--bg2); white-space: pre-wrap; overflow-wrap: anywhere; justify-self: start; }
 .msg.user { background: var(--card2); justify-self: end; }
+.chatbox textarea { font-size: var(--t-l); }
+.chatbox .muted { font-size: var(--t-s); }
+.link { background: none; padding: 10px 0; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.switch { color: var(--mut); }
+.switch .link { color: var(--tx); }
+#menu .tile small { max-width: 60ch; }
+
+/* Langkah agent: garis tipis di kiri, muncul satu-satu sesuai tool yang selesai. */
+.steps { list-style: none; margin: 0; padding: 2px 0 2px 14px; border-left: 2px solid var(--line); color: var(--mut); font-size: var(--t-s); line-height: 1.7; }
+.steps:empty { display: none; }
+
+/* Tiga usulan ditumpuk, bukan dijejer, biar alasannya kebaca dan urutannya jelas. */
+.picks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .proposal { padding: 16px; background: var(--tx); color: var(--ink); border-radius: var(--r); overflow-wrap: anywhere; }
 .proposal b { font: 700 var(--t-xl)/1.1 var(--display); }
-.proposal p { margin: 6px 0 12px; }
+.proposal p { margin: 6px 0; }
 .proposal .muted, .proposal a { color: #44605d; }
-.proposal .btn { background: var(--acc); color: var(--acc-ink); }
+.proposal .btn { margin-top: 8px; color: var(--tx); }
+.proposal .btn.primary { color: var(--acc-ink); }
 
 .comments { padding-left: 18px; } .comments li { margin: 10px 0; overflow-wrap: anywhere; }
 

@@ -4,6 +4,7 @@ Jalan lokal:  uvicorn api.main:app --reload --port 8080
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 import uuid
@@ -12,6 +13,7 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
@@ -121,12 +123,16 @@ class EventIn(BaseModel):
 @app.get("/api/options")
 def options():
     return {"event_types": EVENT_TYPES,
+            "games": library.menu(), "trend_week": library.menu_trend()["week"],
             "base_games": [{"id": g, "name": GAME_BY_ID[g]["name"]} for g in BASE_GAMES if g in GAME_BY_ID]}
 
 
 @app.post("/api/chat")
 def chat_message(body: chat.ChatIn, user: User = Depends(consented_user)):
-    return chat.answer(user.id, body)
+    """Jawabannya NDJSON: baris {"step"} tiap tool selesai jalan, ditutup satu baris {"done"}."""
+    lines = chat.answer(user.id, body)
+    return StreamingResponse((json.dumps(x, ensure_ascii=False) + "\n" for x in lines), media_type="application/x-ndjson",
+                             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
 
 @app.post("/api/recommend")
@@ -233,6 +239,8 @@ def create_room(game_id: str = Form(...), players: int = Form(12, ge=2, le=60), 
                 user: User = Depends(consented_user)):
     game = _find_game(game_id, user.id)
     doc = _material(file, text, topic)
+    if players < game.get("min_players", 2):
+        raise HTTPException(422, f"{game['name']} minimal {game['min_players']} pemain.")
     params = normalize_params({"players": players, "duration_min": duration_min, "event_type": event_type, "topic": topic})
     usage_id, plan = entitlements.reserve_room(user.id, players, game_id, bool(game.get("custom")))
     try:
