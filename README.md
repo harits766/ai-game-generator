@@ -116,6 +116,13 @@ Target mentor: MAE **17,2% lebih baik** dari rata-rata (target >= 10% ✅), R² 
 ranking di periode test (Precision@3 0,74 vs acak 0,60; Spearman +0,53), dan integritas (5 game, slot <= 1,
 aturan kunci, validasi data DE).
 
+## Model dan pantauan di produk
+
+Yang dipakai studio web, terpisah dari RQ1 dan RQ2 di atas: cuma data Wikipedia (`core/forecast.py`, `scripts/monitor.py`).
+Backtest-nya walk-forward, model dipilih di minggu awal dan dinilai di 13 minggu terakhir. Data drift pakai PSI dengan batas
+dari riwayat data sendiri; kalau modelnya kalah dari tebakan naif, prediksinya otomatis ga dipakai di menu. Penilaian pemain
+(`api/feedback.py`) masuk ke rekomendasi, instruksi pembuat soal, dan prediksi keluhan. Grafik dan diagramnya di `/jeroan/`.
+
 ## GenAI: LangChain
 
 | Komponen | Isi |

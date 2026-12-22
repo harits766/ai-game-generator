@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import threading
 from collections import defaultdict
 from urllib.parse import quote
 
@@ -59,6 +60,12 @@ def _room(code: str, uid: str, token: str) -> tuple[str, dict]:
     return role, ai
 
 
+def drop_old_comments() -> None:
+    """Janji di web/syarat.html. Dipanggil tiap server nyala dan tiap ada penilaian masuk."""
+    with Session.begin() as s:
+        s.execute(update(Feedback).where(Feedback.created_at < now() - KEEP_COMMENT, Feedback.comment != "").values(comment=""))
+
+
 def save(body: FeedbackIn, uid: str, token: str) -> str:
     if body.game not in GAME_OF_ENGINE:
         raise HTTPException(422, "Game ga dikenal.")
@@ -73,9 +80,9 @@ def save(body: FeedbackIn, uid: str, token: str) -> str:
         "tags": [t for t in complaints.TAGS if t in body.tags], "auto_tags": [], "auto_by": "", "created_at": now(),
     }
     key = hashlib.sha256(f"{uid}:{body.code}:{body.game}".encode()).hexdigest()
+    drop_old_comments()
     try:
         with Session.begin() as s:
-            s.execute(update(Feedback).where(Feedback.created_at < now() - KEEP_COMMENT, Feedback.comment != "").values(comment=""))
             row = s.get(Feedback, key)
             if row is None:
                 count = select(func.count()).select_from(Feedback)
@@ -114,7 +121,7 @@ def all_tags(row: Feedback) -> set[str]:
     return set(row.tags) | set(row.auto_tags)
 
 
-@cached(_cache)
+@cached(_cache, lock=threading.Lock())
 def _summary() -> dict[str, dict]:
     """Per game, 90 hari terakhir: rata-rata, jumlah penilai, jumlah room, hitungan keluhan."""
     out: dict[str, dict] = defaultdict(lambda: {"sum": 0, "n": 0, "rooms": set(), "tags": defaultdict(int)})

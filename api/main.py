@@ -41,6 +41,7 @@ def _warm_up() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     connect()
+    feedback.drop_old_comments()
     llm.ledger = monitor.Ledger()
     threading.Thread(target=_warm_up, daemon=True).start()
     yield
