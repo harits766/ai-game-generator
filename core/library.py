@@ -350,6 +350,14 @@ def menu_trend() -> dict:
     return _cache["menu"]
 
 
+def menu() -> list[dict]:
+    """15 game buat dipilih sendiri: yang ada data trennya duluan, sisanya rank None ("Pilihan kami")."""
+    rank = {r["id"]: r["rank"] for r in menu_trend()["ranked"]}
+    return [{"id": g["id"], "name": g["name"], "desc": g["desc"], "min": g["min_players"], "max": g["max_players"],
+             "needs_content": bool(g["content"]), "rank": rank.get(g["id"])}
+            for g in sorted(MENU_GAMES, key=lambda g: rank.get(g["id"], 99))]
+
+
 RATING_PRIOR = 10            # penilaian baru kerasa pengaruhnya setelah belasan, bukan dari 1-2 orang
 RATING_MAX = 0.1             # geseran skor paling besar, jadi penilaian ga bisa ngalahin kecocokan acara
 

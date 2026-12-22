@@ -30,7 +30,7 @@
       <h2>Satu room dibikin gimana</h2>
       <p>AI cuma dipakai di langkah yang butuh ngerti bahasa. Milih urutan, ngitung kuota, dan ngecek aturan pakai kode biasa, biar cepat, murah, dan hasilnya selalu sama.</p>
       <ol class="path">
-        <li><b>Host cerita acaranya</b><span class="by">AI</span><p>Satu pesan chat = satu panggilan. AI cuma boleh milih dari 15 game yang ada. Kalau dia ngarang game, diganti rekomendasi teratas.</p></li>
+        <li><b>Host cerita acaranya</b><span class="by">AI</span><p>Agent LangChain manggil tools buat nyaring game, ngecek tren, dan ngecek penilaian pemain, terus milih 3 game beserta alasannya. Biasanya 2 panggilan AI per pesan, maksimal 4. Kalau dia ngarang game, diganti rekomendasi teratas.</p></li>
         <li><b>Game diurutin</b><span class="by off">Kode</span><p>Tren mingguan, kecocokan jumlah orang dan jenis acara, terus digeser dikit sama penilaian pemain.</p></li>
         <li><b>Materi dipotong dan dicari</b><span class="by off">Kode</span><p>PDF atau teks dipotong per 700 karakter. TF-IDF nyari 4 potongan yang paling nyambung sama topiknya, jadi AI ga dikirimin seluruh dokumen.</p></li>
         <li><b>Soal dibikin</b><span class="by">AI</span><p>LangChain maksa jawabannya ngikut skema Pydantic per jenis game. Urutannya Gemini, Gemini cadangan, terus OpenAI. Maksimal 2 putaran per room.</p></li>
