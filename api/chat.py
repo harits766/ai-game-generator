@@ -81,6 +81,15 @@ def _count_message(user_id: str) -> tuple[int, bool]:
         return limit - row.n, total < settings.CHAT_DAILY_TOTAL
 
 
+def _already_offered(messages: list[Message], games: list[dict]) -> set[str]:
+    """Host minta yang lain: game yang udah diusulin ga ditawarin lagi, selama sisanya masih cukup buat dipilih."""
+    text = messages[-1].content
+    if not wants_alt(text):
+        return set()
+    old = [g["id"] for m in reversed(messages[:-1]) if m.role == "assistant" for g in library.games_mentioned(m.content, games)]
+    return set(dict.fromkeys(old[:6])) - {g["id"] for g in library.games_mentioned(text, games)}
+
+
 class Tools:
     """Tools buat satu pesan. `games` = semua game yang boleh dipilih host ini, `said` = kebutuhan yang udah ketahuan."""
 
@@ -90,6 +99,7 @@ class Tools:
         self.ratings = feedback.ratings()
         self.own = own
         self.games = {g["id"]: g for g in (*MENU_GAMES, *own)}
+        self.skip = _already_offered(body.messages, list(self.games.values()))
 
     def params(self, said: dict) -> dict:
         p = normalize_params({**self.form, **{k: v for k in FIELDS if (v := said.get(k))}})
@@ -100,12 +110,14 @@ class Tools:
         recs = library.recommend_menu({**p, "has_material": self.material}, ratings=self.ratings)
         found = []
         for r in recs:
+            if r["game_id"] in self.skip:
+                continue
             g = get_game(r["game_id"])
             found.append({"game_id": g["id"], "nama": g["name"], "cara_main": g["desc"],
                           "pemain": f"{g['min_players']}-{g['max_players']}", "suasana": TALK[g["conversation_depth"]],
                           "main_kubu": g["team_based"], "soal_dari_materi": bool(g["from_material"]), "cocok_karena": r["reasons"]})
         found += [{"game_id": g["id"], "nama": g["name"], "cara_main": g["desc"], "cocok_karena": ["game custom punya host"]}
-                  for g in self.own if p["players"] <= g["max_players"]]
+                  for g in self.own if p["players"] <= g["max_players"] and g["id"] not in self.skip]
         return {"kebutuhan": p, "jumlah_dicek": len(self.games), "game": found}
 
     def cek_tren(self) -> dict:
@@ -179,22 +191,15 @@ def _finish(tools: Tools, call: dict, history: list[dict]) -> dict:
     why = {}
     for c in a.get("pilihan") or []:
         g = tools.games.get(c.get("game_id"))
-        if g and fits(g):
+        if g and fits(g) and g["id"] not in tools.skip:
             why.setdefault(g["id"], str(c.get("alasan") or "").strip()[:200])
-    if len(why) < PICKS:                        # AI ngasih kurang atau ngarang: genapin dari urutan skor
-        seen = _seen(tools, history)
-        rest = sorted(tools.cari_game(**p)["game"], key=lambda g: g["game_id"] in seen)
-        for g in rest:
+    for tools.skip in (tools.skip, set()):      # AI ngasih kurang atau ngarang: genapin, kepepet baru ngulang yang lama
+        for g in tools.cari_game(**p)["game"]:
             if len(why) < PICKS:
                 why.setdefault(g["game_id"], ", ".join(g["cocok_karena"]))
     games = [{"game_id": i, "name": tools.games[i]["name"], "desc": tools.games[i]["desc"], "why": w}
              for i, w in list(why.items())[:PICKS]]
     return {"reply": str(a.get("balasan") or ""), "proposal": {"kind": "games", **p, "games": games}}
-
-
-def _seen(tools: Tools, history: list[dict]) -> set[str]:
-    return {g["id"] for m in history[:-1] if m["role"] == "assistant"
-            for g in library.games_mentioned(m["content"], list(tools.games.values()))}
 
 
 def _offline(tools: Tools, history: list[dict]) -> Iterator[dict]:
@@ -237,7 +242,7 @@ def single(lines: Iterator[dict]) -> dict:
         return out
     first, *others = p["games"]
     rest = ", ".join(g["name"] for g in others)
-    reply = f"{out['reply']} Paling cocok {first['name']}: {first['why'].rstrip('.')}." + (f" Pilihan lain: {rest}." if rest else "")
+    reply = f"{out['reply']} Paling cocok {first['name']}: {first['why'].rstrip('.!')}." + (f" Pilihan lain: {rest}." if rest else "")
     return {**out, "reply": reply, "proposal": {**{k: p[k] for k in FIELDS}, "kind": "room",
                                                **{k: first[k] for k in ("game_id", "name", "desc")}}}
 
