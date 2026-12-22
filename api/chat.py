@@ -243,7 +243,7 @@ def single(lines: Iterator[dict]) -> dict:
 
 
 def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bool) -> Iterator[dict]:
-    end, text, steps = None, "", 0
+    end, text, steps, said = None, "", 0, {}
     if use_ai:
         f = tools.form
         system = (f"{SYSTEM}\n\nIsi form sekarang: {f['players']} pemain, {f['duration_min']} menit, acara {f['event_type']}, "
@@ -255,6 +255,8 @@ def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bo
                 elif ev["tool"] in FINAL:
                     end = end or ev
                 elif label := _step(ev):
+                    if ev["tool"] == "cari_game":
+                        said = ev["args"]       # AI sering ga ngulang kebutuhan ini waktu milih
                     steps += 1
                     yield {"step": label}
             if not end and steps:               # udah nyari data tapi ga pernah milih = kena batas langkah
@@ -270,5 +272,5 @@ def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bo
                 end = ev
             elif not steps:                     # agent-nya keburu nyari: langkah yang sama ga usah ditulis dua kali
                 yield {"step": _step(ev)}
-    out = _finish(tools, end, history) if end else {"reply": text, "proposal": None}
+    out = _finish(tools, {**end, "args": {**said, **end["args"]}}, history) if end else {"reply": text, "proposal": None}
     yield {"done": {**out, "reply": NOTE.sub("", out["reply"]).strip()[:1500], "by_ai": by_ai, "left": left}}

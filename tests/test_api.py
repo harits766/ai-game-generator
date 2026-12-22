@@ -463,17 +463,17 @@ def ids(answer):
 
 
 def test_chat_agent_recommends_three_but_never_creates_room(env, monkeypatch):
-    calls = fake_ai(monkeypatch, search(players=14), pick("tabu_kilat", "kibul", "bingo", players=14))
+    calls = fake_ai(monkeypatch, search(players=14, duration_min=30, event_type="keluarga"), pick("tabu_kilat", "kibul", "bingo"))
     steps, r = ask(env, "arisan 14 orang", topic="masakan")
     assert r["by_ai"] and len(calls) == 2                        # tool penutup ga manggil model lagi
     assert [choice for _, choice in fake_ai.bound] == [None, "any"]            # habis nyari, model wajib milih
     assert fake_ai.bound[1][0] == {"rekomendasikan", "rancang_game"}
     steps = sorted(steps)                                        # tiga tools jalan barengan, urutan selesainya bebas
     assert len(steps) == 3 and "banyak dicari" in steps[0] and "penilaian" in steps[1]
-    assert steps[2].startswith("Nyaring 15 game buat 14 pemain, 20 menit")
+    assert steps[2].startswith("Nyaring 15 game buat 14 pemain, 30 menit")
     p = r["proposal"]
     assert ids(r) == ["tabu_kilat", "kibul", "bingo"] and p["games"][0]["name"] == "Kata Terlarang"
-    assert p["games"][0]["why"] == "alasan tabu_kilat" and (p["players"], p["topic"]) == (14, "masakan")
+    assert p["games"][0]["why"] == "alasan tabu_kilat" and (p["players"], p["duration_min"], p["event_type"], p["topic"]) == (14, 30, "keluarga", "masakan")
     assert me(env)["plan"]["left"] == 3
 
 
