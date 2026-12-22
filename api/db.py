@@ -87,6 +87,14 @@ class Usage(Base):
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
 
 
+class ChatUse(Base):
+    """Jumlah pesan chat per host per hari (WIB). Isi pesannya ga disimpan."""
+    __tablename__ = "chat_use"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    day: Mapped[str] = mapped_column(String(10), primary_key=True)
+    n: Mapped[int] = mapped_column(Integer)
+
+
 class CustomGame(Base):
     __tablename__ = "custom_games"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)

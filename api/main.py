@@ -16,14 +16,14 @@ from sqlalchemy import delete, select
 
 from core import library, rooms
 from core.agent import design_game, normalize_params
-from core.catalog import get_game
+from core.catalog import BASE_GAMES, GAME_BY_ID, get_game
 from core.config import EVENT_TYPES, MAX_UPLOAD_MB
 from core.documents import DocumentError, from_text, parse_bytes
 from core.generator import generate_rounds
 from core.llm import provider_names
 from core.rules import validate
 
-from . import billing, entitlements, plans, qris, settings
+from . import billing, chat, entitlements, plans, qris, settings
 from .auth import admin_user, consented_user, current_user
 from .db import Asset, CustomGame, Grant, Order, Proof, Session, User, connect, now
 
@@ -74,7 +74,7 @@ def me(user: User = Depends(current_user)):
         "orders": [{"id": o.id, "name": plans.PRODUCTS[o.product].name, "amount": o.amount, "status": o.status,
                     "created_at": o.created_at, "pay_url": o.pay_url if o.status == "pending" else "",
                     "qris": o.payment_type == qris.METHOD, "note": notes.get(o.id, "")} for o in orders],
-        "custom_games": [{"id": g.id, "name": g.spec["name"], "desc": g.spec["desc"]} for g in games],
+        "custom_games": [g.spec for g in games],
     }
 
 
@@ -109,7 +109,13 @@ class EventIn(BaseModel):
 
 @app.get("/api/options")
 def options():
-    return {"event_types": EVENT_TYPES}
+    return {"event_types": EVENT_TYPES,
+            "base_games": [{"id": g, "name": GAME_BY_ID[g]["name"]} for g in BASE_GAMES if g in GAME_BY_ID]}
+
+
+@app.post("/api/chat")
+def chat_message(body: chat.ChatIn, user: User = Depends(consented_user)):
+    return chat.answer(user.id, body)
 
 
 @app.post("/api/recommend")
@@ -137,7 +143,38 @@ def create_custom_game(body: IdeaIn, user: User = Depends(consented_user)):
     gid = "c_" + uuid.uuid4().hex[:12]
     with Session.begin() as s:
         s.add(CustomGame(id=gid, user_id=user.id, spec={**clean, "id": gid, "custom": True}))
-    return {"id": gid, "name": clean["name"], "desc": clean["desc"], "rules": clean["rules"]}
+    return {"id": gid, "name": clean["name"]}
+
+
+class Roles(BaseModel):
+    host: str = Field(max_length=300)
+    peserta: str = Field(max_length=300)
+
+
+class SpecIn(BaseModel):
+    name: str = Field(max_length=100)
+    base_game: str = Field(max_length=40)
+    desc: str = Field("", max_length=200)
+    roles: Roles
+    rules: list[str] = Field(max_length=20)
+    max_players: int
+    rounds: int
+    seconds_per_round: int
+
+
+@app.post("/api/custom-games/{game_id}")
+def edit_custom_game(game_id: str, body: SpecIn, user: User = Depends(consented_user)):
+    ok, errs, clean = validate(body.model_dump())
+    if not ok:
+        raise HTTPException(422, "Belum bisa disimpan: " + " ".join(errs))
+    with Session.begin() as s:
+        if not entitlements.current_plan(s, user.id).limits.custom_games:
+            raise HTTPException(402, "Game custom cuma ada di paket premium.")
+        row = s.get(CustomGame, game_id)
+        if row is None or row.user_id != user.id:
+            raise HTTPException(404, "Game ga ketemu.")
+        row.spec = {**clean, "id": game_id, "custom": True}
+    return {"ok": True}
 
 
 @app.delete("/api/custom-games/{game_id}")
