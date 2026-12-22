@@ -18,7 +18,7 @@ from typing import Callable, Iterator
 from langchain.agents import create_agent
 from langchain.agents.middleware import (AgentMiddleware, ModelCallLimitMiddleware,
                                          ModelFallbackMiddleware, ToolCallLimitMiddleware)
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import StructuredTool
 
 from .config import MAX_AGENT_STEPS
@@ -51,6 +51,23 @@ class RateLimitMarker(AgentMiddleware):
                         *tok, cost(model, *tok), err[:160]))
 
 
+class FinishAfter(AgentMiddleware):
+    """Begitu tool `after` udah jalan, model wajib manggil salah satu tool penutup.
+
+    Tanpa ini Gemini kadang nulis jawabannya sebagai teks biasa, jadi ga ada pilihan yang bisa ditampilin.
+    """
+
+    def __init__(self, after: str, final: tuple[str, ...]):
+        super().__init__()
+        self.after, self.final = after, final
+
+    def wrap_model_call(self, request, handler):
+        turn = request.messages[max(i for i, m in enumerate(request.messages) if isinstance(m, HumanMessage)):]
+        if any(isinstance(m, ToolMessage) and m.name == self.after for m in turn):
+            request = request.override(tools=[t for t in request.tools if t.name in self.final], tool_choice="any")
+        return handler(request)
+
+
 def to_langchain_tools(spec: dict[str, tuple[str, dict, Callable]], trace: list[dict],
                        final: tuple[str, ...] = ()) -> list[StructuredTool]:
     """Bungkus fungsi Python biasa jadi tool LangChain + catat setiap pemanggilan ke `trace`.
@@ -71,12 +88,13 @@ def to_langchain_tools(spec: dict[str, tuple[str, dict, Callable]], trace: list[
     return tools
 
 
-def build_agent(models: list, tools: list, system: str, max_calls: int = MAX_AGENT_STEPS):
+def build_agent(models: list, tools: list, system: str, max_calls: int = MAX_AGENT_STEPS, extra: tuple = ()):
     middleware = [
         ModelCallLimitMiddleware(run_limit=max_calls, exit_behavior="end"),
         ToolCallLimitMiddleware(tool_name="create_room", run_limit=1),
         ToolCallLimitMiddleware(tool_name="register_custom_game", run_limit=1),
         ToolCallLimitMiddleware(run_limit=8),
+        *extra,
     ]
     if len(models) > 1:
         middleware.insert(0, ModelFallbackMiddleware(*models[1:]))
@@ -97,11 +115,15 @@ def _text(messages: list) -> str:
     return text
 
 
-def stream_agent(models: list, spec: dict, system: str, history: list[dict], final: tuple[str, ...],
-                 max_calls: int) -> Iterator[dict]:
-    """Kayak run_agent, tapi tiap tool yang selesai jalan langsung di-yield, ditutup {"text": jawaban terakhir}."""
+def stream_agent(models: list, spec: dict, system: str, history: list[dict], after: str,
+                 final: tuple[str, ...], max_calls: int) -> Iterator[dict]:
+    """Kayak run_agent, tapi tiap tool yang selesai jalan langsung di-yield, ditutup {"text": jawaban terakhir}.
+
+    Setelah tool `after` jalan, model wajib nutup giliran lewat salah satu tool `final`.
+    """
     trace: list[dict] = []
-    agent = build_agent(models, to_langchain_tools(spec, trace, final), system, max_calls)
+    agent = build_agent(models, to_langchain_tools(spec, trace, final), system, max_calls,
+                        (FinishAfter(after, final),))
     sent, state = 0, {"messages": []}
     for state in agent.stream({"messages": _messages(history)}, stream_mode="values"):
         yield from trace[sent:]
