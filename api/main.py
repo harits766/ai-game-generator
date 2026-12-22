@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
-from core import library, rooms
+from core import brands, library, rooms
 from core.agent import design_game, normalize_params
 from core.catalog import BASE_GAMES, GAME_BY_ID, get_game
 from core.config import EVENT_TYPES, MAX_UPLOAD_MB
@@ -167,6 +167,8 @@ def edit_custom_game(game_id: str, body: SpecIn, user: User = Depends(consented_
     ok, errs, clean = validate(body.model_dump())
     if not ok:
         raise HTTPException(422, "Belum bisa disimpan: " + " ".join(errs))
+    if brand := brands.find(clean["name"]):
+        raise HTTPException(422, f'Belum bisa disimpan: "{brand}" itu nama game punya orang lain. Pakai nama bikinan lu sendiri ya.')
     with Session.begin() as s:
         if not entitlements.current_plan(s, user.id).limits.custom_games:
             raise HTTPException(402, "Game custom cuma ada di paket premium.")

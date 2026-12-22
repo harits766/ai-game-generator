@@ -12,7 +12,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
-from core import library
+from core import brands, library
 from core.agent import (ASK_DETAILS, conversation_params, is_game_request, normalize_params, shown_games, wants_alt,
                         wants_design)
 from core.catalog import GAMES, get_game
@@ -58,6 +58,7 @@ SYSTEM = f"""Kamu Game Master di Sigmagenk Arena. Kamu bantu host acara milih ga
 - Kalau cuma nyapa atau nanya, action=chat.
 - Room BELUM jadi. Host harus klik tombol di bawah jawabanmu. Jangan bilang room udah dibuat, jangan nulis link atau kode.
 - Jenis acara yang ada: {", ".join(EVENT_TYPES)}.
+- {brands.PROMPT_RULE} Nama game di daftar boleh disebut apa adanya.
 - Jangan ngarang data, harga, atau fitur. Tolak sopan permintaan di luar urusan game acara."""
 
 

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from api import auth, billing, chat, db, entitlements, main, settings
-from core import library
+from core import agent, library
 from core.catalog import get_game
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -463,3 +463,15 @@ def test_edit_custom_game(env):
     assert env.post(f"/api/custom-games/{gid}", headers=h("lain"), json=new).status_code == 402
     buy(env, "monthly", uid="lain")
     assert env.post(f"/api/custom-games/{gid}", headers=h("lain"), json=new).status_code == 404
+
+
+def test_custom_games_avoid_other_brands(env, monkeypatch):
+    buy(env, "monthly")
+    spec = {**agent.TEMPLATE, "name": "Undercover Kantor", "rules": ["a", "b", "c", "d"]}
+    monkeypatch.setattr(agent, "library_has_llm", lambda: True)
+    monkeypatch.setattr(agent, "structured", lambda *a, **k: (agent.GameSpec(**spec), "gemini"))
+    made = env.post("/api/custom-games", headers=h(), json={"idea": "cari penyusup"}).json()
+    assert "undercover" not in made["name"].lower()          # AI ngeyel: pakai bank ide sendiri
+    saved = me(env)["custom_games"][0]
+    for name, code in (("Kahoot Kantor", 422), ("Cari Mr. White", 422), ("Unorganized", 200)):
+        assert env.post(f"/api/custom-games/{made['id']}", headers=h(), json={**saved, "name": name}).status_code == code
