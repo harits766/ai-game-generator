@@ -415,7 +415,7 @@ def test_game_without_content_is_free(env):
 # ------------------------------------------------------------------ chat Game Master & editor game custom
 def post_chat(c, *texts, uid="host1", **form):
     msgs = [{"role": "user" if i % 2 == 0 else "assistant", "content": t} for i, t in enumerate(texts)]
-    return c.post("/api/chat", headers=h(uid), json={"messages": msgs, **form})
+    return c.post("/api/chat", headers={**h(uid), "Accept": "application/x-ndjson"}, json={"messages": msgs, **form})
 
 
 def ask(c, *texts, **kw):
@@ -518,6 +518,14 @@ def test_chat_works_without_ai(env):
                       ("gas kata terlarang", "tabu_kilat"), ("main tts yuk", "teka_teki_silang")):
         assert ids(ask(env, said)[1])[0] == gid
     assert env.post("/api/chat", headers=h(), json={"messages": [{"role": "user", "content": " "}]}).status_code == 422
+
+
+def test_chat_old_studio_page_still_gets_one_json(env):
+    def old(text):
+        return env.post("/api/chat", headers=h(), json={"messages": [{"role": "user", "content": text}]}).json()
+    r = old("main werewolf dong")
+    assert r["proposal"]["kind"] == "room" and r["proposal"]["game_id"] == "werewolf" and "Malam Serigala" in r["reply"]
+    assert r["left"] == 14 and old("halo")["proposal"] is None and old("gua punya ide game baru")["proposal"]["kind"] == "custom"
 
 
 def test_chat_search_result_fits_in_the_prompt():
