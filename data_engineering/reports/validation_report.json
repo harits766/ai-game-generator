@@ -1,5 +1,5 @@
 {
-  "run_at": "2026-12-07T14:36:55+00:00",
+  "run_at": "2026-12-22T16:02:20+00:00",
   "results": [
     {
       "cek": "katalog: game_id unik",
@@ -95,7 +95,7 @@
       "cek": "gtrends: keyword ga kebanyakan nol (>50% minggu)",
       "lolos": false,
       "level": "peringatan",
-      "detail": "{'ctx_codenames': 0.98, 'ctx_jackbox': 0.83, 'gelombang_pikiran': 1.0}"
+      "detail": "{'ctx_codenames': 0.99, 'ctx_jackbox': 0.87, 'gelombang_pikiran': 1.0}"
     },
     {
       "cek": "segar: minggu wiki terakhir <= 14 hari lalu",

@@ -96,5 +96,54 @@
     },
     "integrity_ok": true,
     "model": "Gradient Boosting (HistGB)"
+  },
+  {
+    "at": "2026-12-22T16:04:20+00:00",
+    "data_week": "2026-12-14",
+    "top": [
+      "kuis_kilat",
+      "satu_frekuensi",
+      "undercover",
+      "tabu_kilat",
+      "gelombang_pikiran"
+    ],
+    "pred": {
+      "kuis_kilat": 65.0,
+      "satu_frekuensi": 51.0,
+      "undercover": 47.4,
+      "tabu_kilat": 41.5,
+      "gelombang_pikiran": 28.4
+    },
+    "multiverse": null,
+    "compare": {
+      "overlap": 2,
+      "spearman": -0.1,
+      "masuk": [
+        "satu_frekuensi"
+      ],
+      "keluar": [
+        "gelombang_pikiran"
+      ],
+      "verdict": "STABIL"
+    },
+    "backtest": {
+      "weeks": 15,
+      "period": [
+        "2026-08-31",
+        "2026-12-07"
+      ],
+      "precision_at_3": 0.8,
+      "spearman": 0.613,
+      "precision_at_3_naive": 0.8,
+      "spearman_naive": 0.56,
+      "precision_at_3_random": 0.6,
+      "last_week": {
+        "week": "2026-12-07",
+        "precision_at_3": 1.0,
+        "spearman": 0.9
+      }
+    },
+    "integrity_ok": true,
+    "model": "Gradient Boosting (HistGB)"
   }
 ]
