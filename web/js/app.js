@@ -4,7 +4,7 @@ import { esc, arr, rid, pick, renderKeep, startTimerLoop, chip, teamName, shuffl
 import { GAMES } from './games/index.js';
 import { AVATARS, GM_LINES } from './data.js';
 import { useContent, useCustom } from './content.js';
-import { STUDIO_URL } from './config.js';
+import { STUDIO_URL, API_URL } from './config.js';
 
 const qs = new URLSearchParams(location.search);
 const MOCK = qs.has('mock');
@@ -152,7 +152,7 @@ function renderJoin(code = '', err = '') {
   const av = last.av || pick(AVATARS);
   $app.innerHTML = `
   <div class="landing">
-    <div class="logo"><span>AI GAME</span><b>ARENA</b></div>
+    <div class="logo"><span>SIGMAGENK</span><b>ARENA</b></div>
     <p class="tag">Game party dari AI • realtime di HP</p>
     <div class="card">
       <label>Kode Room</label>
@@ -165,6 +165,7 @@ function renderJoin(code = '', err = '') {
       <button class="btn primary xl" data-act="join">Gas Masuk 🚀</button>
     </div>
     <a class="hostlink" href="?host=1${MOCK ? '&mock=1' : ''}">💻 Jadi Host (laptop)</a>
+    ${API_URL ? '<p class="center"><small><a href="studio/#harga">Harga</a> • <a href="syarat.html">Syarat & privasi</a></small></p>' : ''}
   </div>`;
   S.pickAv = av;
 }
@@ -178,7 +179,7 @@ function teamFor(players) {
 function renderHostCreate() {
   $app.innerHTML = `
   <div class="landing">
-    <div class="logo"><span>AI GAME</span><b>ARENA</b></div>
+    <div class="logo"><span>SIGMAGENK</span><b>ARENA</b></div>
     <p class="tag">Mode Host • buka ini di laptop</p>
     <div class="card">
       <p>Host pegang kendali game. Peserta join dari HP pakai kode room.</p>
@@ -193,6 +194,7 @@ function renderHostCreate() {
   </div>`;
 }
 
+const FREE_PLAYERS = API_URL ? 15 : null; // sama dengan paket gratis di api/plans.py; belum dibatasi selama studio berbayar belum buka
 const CODE_WORDS = ['KUIS', 'SERU', 'GASS', 'MABAR', 'KOPI', 'CILOK', 'TAHU', 'BAKSO', 'RAME', 'HORE', 'JUARA', 'KUBU', 'SAMBA', 'GURU', 'OTAK'];
 
 async function createRoom() {
@@ -217,7 +219,7 @@ async function makeRoom(code) {
     // Satu update atomik: isi room + daftar host (uid laptop ini) + token rahasia. Rules ngecek dua-duanya cocok.
     await db.updateRoot({
       [`rooms/${code}`]: {
-        meta: { createdAt: db.now(), say: { text: pick(GM_LINES.welcome), ts: db.now() } },
+        meta: { limit: FREE_PLAYERS, createdAt: db.now(), say: { text: pick(GM_LINES.welcome), ts: db.now() } },
         stage: { g: 'menu', k: 'menu_0', at: db.now() },
         teams: { A: 0, B: 0 },
         hosts: { [db.uid]: tok },
@@ -261,6 +263,8 @@ async function joinRoom() {
   const taken = Object.entries(players).find(([pid, p]) => pid !== id && (p.name || '').toLowerCase() === name.toLowerCase());
   if (taken) return renderJoin(code, `Nama "${name}" udah dipakai di room ini, pakai nama lain ya`);
   const mine = players[id];
+  // Batas pemain ikut paket host (meta.limit ditulis waktu room dibuat). Room lama tanpa limit: bebas.
+  if (meta.limit && !mine && Object.keys(players).length >= meta.limit) return renderJoin(code, `Room ini penuh (maks ${meta.limit} pemain). Bilang ke host ya.`);
   const me = { id, name, av: S.pickAv };
   const rec = mine ? { ...mine, name, av: S.pickAv, on: true } : { name, av: S.pickAv, pts: 0, team: teamFor(players), joinedAt: db.now(), on: true };
   try { await db.set(`rooms/${code}/players/${id}`, rec); } catch (e) { console.error(e); return renderJoin(code, 'Gagal join, coba lagi'); }

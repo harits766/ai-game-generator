@@ -11,5 +11,13 @@ export const FIREBASE_CONFIG = {
 };
 export const FIREBASE_DB_URL = FIREBASE_CONFIG.databaseURL;
 
-// Alamat studio Streamlit (buat tombol "Bikin game pakai AI" di halaman host). Kosongin kalau belum deploy.
-export const STUDIO_URL = 'https://ai-game-generator-noqnuu3udncfaceoksugxa.streamlit.app';
+// Alamat API (Render), mis. 'https://sigmagenk-arena-api.onrender.com'. Kosong = studio web belum dibuka.
+export const API_URL = '';
+// Tombol login di studio web. Tiap provider harus di-Enable dulu di Firebase > Authentication > Sign-in method.
+// Pilihan: 'google', 'microsoft', 'facebook', 'github'.
+export const LOGIN_PROVIDERS = ['google'];
+// Kontak yang tampil di halaman syarat (wajib ada sebelum buka pembayaran).
+export const SUPPORT_CONTACT = '';
+
+// Studio buat bikin game pakai AI: studio web kalau API udah jalan, kalau belum masih studio Streamlit.
+export const STUDIO_URL = API_URL ? 'studio/' : 'https://ai-game-generator-noqnuu3udncfaceoksugxa.streamlit.app';
