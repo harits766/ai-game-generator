@@ -18,11 +18,13 @@ gcloud iam service-accounts describe $SA --project $PROJECT >/dev/null 2>&1 ||
   gcloud iam service-accounts create deploy-web --display-name="GitHub deploy web" --project $PROJECT
 gcloud iam workload-identity-pools describe github --location=global --project $PROJECT >/dev/null 2>&1 ||
   gcloud iam workload-identity-pools create github --location=global --project $PROJECT
-gcloud iam workload-identity-pools providers describe repo --workload-identity-pool=github --location=global --project $PROJECT >/dev/null 2>&1 ||
-  gcloud iam workload-identity-pools providers create-oidc repo --workload-identity-pool=github --location=global \
-    --project $PROJECT --issuer-uri=https://token.actions.githubusercontent.com \
-    --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository' \
-    --attribute-condition="assertion.repository=='$REPO' && assertion.ref=='refs/heads/main'"
+CMD=create-oidc
+gcloud iam workload-identity-pools providers describe repo --workload-identity-pool=github --location=global --project $PROJECT >/dev/null 2>&1 &&
+  CMD=update-oidc
+gcloud iam workload-identity-pools providers $CMD repo --workload-identity-pool=github --location=global \
+  --project $PROJECT --issuer-uri=https://token.actions.githubusercontent.com \
+  --attribute-mapping='google.subject=assertion.sub,attribute.repository=assertion.repository' \
+  --attribute-condition="assertion.repository=='$REPO' && assertion.ref=='refs/heads/main'"
 sleep 10   # service account baru butuh beberapa detik sebelum bisa dikasih izin
 gcloud iam service-accounts add-iam-policy-binding $SA --project $PROJECT --role=roles/iam.workloadIdentityUser \
   --member="principalSet://iam.googleapis.com/$POOL/attribute.repository/$REPO" --format=none
