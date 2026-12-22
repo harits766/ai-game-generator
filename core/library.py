@@ -21,6 +21,7 @@ import pandas as pd
 from .catalog import GAMES, get_game
 from .config import (GAME_SCORES, LIBRARY_STATE, MULTIVERSE_GRACE_DAYS, MULTIVERSE_MIN_REQUESTS, RUNTIME_DIR,
                      RUNTIME_REQUESTS)
+from .llm import _secret
 
 _lock = threading.RLock()
 _cache: dict = {}
@@ -121,8 +122,25 @@ def ml_scores() -> pd.DataFrame:
         if not GAME_SCORES.exists():
             from scripts.score_library import main as build
             build()
-        _cache["ml"] = pd.read_csv(GAME_SCORES)
+        ml = pd.read_csv(GAME_SCORES)
+        _cache["ml"] = _wikipedia_only(ml) if _secret("COMMERCIAL_MODE") == "1" else ml
     return _cache["ml"]
+
+
+def _wikipedia_only(ml: pd.DataFrame) -> pd.DataFrame:
+    """Skor buat produk berbayar: cuma dari pageviews Wikipedia.
+
+    Data BoardGameGeek dilarang dipakai komersial dan dilarang buat melatih AI, jadi model daya tarik (RQ2)
+    ga boleh ikut. Google Trends diambil lewat jalur ga resmi, jadi model tren yang fiturnya campur juga ga dipakai.
+    """
+    def norm(s):
+        rng = s.max() - s.min()
+        return (s - s.min()) / rng if rng > 0 else s * 0 + 0.5
+    roll4 = ml["pred_wiki_log_next"] - ml["wiki_momentum"]
+    ml = ml.drop(columns=["appeal_pred", "appeal_score", "gtrends", "pred_gtrends_next", "gtrends_momentum"])
+    ml["trend_score"] = 0.5 * norm(ml["wiki_log"] - roll4) + 0.5 * norm(ml["wiki_log"])
+    ml["base_score"] = ml["trend_score"]
+    return ml
 
 
 def compute_scores() -> pd.DataFrame:

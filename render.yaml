@@ -1,0 +1,29 @@
+# Render Blueprint: dashboard Render > New > Blueprint > pilih repo ini. Isi nilai yang diminta di sana.
+services:
+  - type: web
+    name: sigmagenk-arena-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    buildFilter:
+      paths: [api/**, core/**, data/ml/**, data_engineering/catalog/**, Dockerfile, requirements-api.txt]
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: WEB_URL
+        value: https://ai-game-arena-capstone.netlify.app
+      - key: FIREBASE_PROJECT_ID
+        value: ai-game-arena-capstone
+      - key: FIREBASE_DB_URL
+        value: https://ai-game-arena-capstone-default-rtdb.asia-southeast1.firebasedatabase.app
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.8-flash
+      - key: MIDTRANS_SERVER_KEY
+        sync: false
+      - key: MIDTRANS_PRODUCTION
+        value: "0"

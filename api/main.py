@@ -1,0 +1,241 @@
+"""API Sigmagenk Arena: login host, paket premium, bikin room.
+
+Jalan lokal:  uvicorn api.main:app --reload --port 8080
+"""
+from __future__ import annotations
+
+import logging
+import uuid
+from contextlib import asynccontextmanager
+
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select
+
+from core import library, rooms
+from core.agent import design_game, normalize_params
+from core.catalog import get_game
+from core.config import EVENT_TYPES, MAX_UPLOAD_MB
+from core.documents import DocumentError, from_text, parse_bytes
+from core.generator import generate_rounds
+from core.llm import provider_names
+from core.rules import validate
+
+from . import billing, entitlements, plans, settings
+from .auth import consented_user, current_user
+from .db import CustomGame, Grant, Order, Session, User, connect, now
+
+log = logging.getLogger("arena")
+MAX_CUSTOM_GAMES = 20
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    connect()
+    yield
+
+
+app = FastAPI(title="Sigmagenk Arena API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(CORSMiddleware, allow_origins=settings.ALLOWED_ORIGINS, allow_methods=["GET", "POST", "DELETE"],
+                   allow_headers=["Authorization", "Content-Type"])
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/plans")
+def get_plans():
+    return {**plans.public(), "payments": bool(settings.MIDTRANS_SERVER_KEY),
+            "test_mode": not settings.MIDTRANS_PRODUCTION}
+
+
+# ------------------------------------------------------------------ akun
+@app.get("/api/me")
+def me(user: User = Depends(current_user)):
+    with Session() as s:
+        plan = entitlements.current_plan(s, user.id)
+        tickets = s.scalars(select(Grant).where(Grant.user_id == user.id, Grant.starts_at.is_(None),
+                                                Grant.revoked.is_(False)).order_by(Grant.id)).all()
+        orders = s.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc()).limit(20)).all()
+        games = s.scalars(select(CustomGame).where(CustomGame.user_id == user.id)
+                          .order_by(CustomGame.created_at.desc())).all()
+    return {
+        "name": user.name, "email": user.email, "consented": bool(user.consent_at),
+        "plan": {"id": plan.id, "rooms": plan.limits.rooms, "left": plan.left, "players": plan.limits.players,
+                 "custom_games": plan.limits.custom_games, "ends_at": plan.ends_at},
+        "tickets": [{"id": g.id, "name": plans.PRODUCTS[g.product].name} for g in tickets],
+        "orders": [{"id": o.id, "name": plans.PRODUCTS[o.product].name, "amount": o.amount, "status": o.status,
+                    "created_at": o.created_at, "pay_url": o.pay_url if o.status == "pending" else ""} for o in orders],
+        "custom_games": [{"id": g.id, "name": g.spec["name"], "desc": g.spec["desc"]} for g in games],
+    }
+
+
+@app.post("/api/me/consent")
+def consent(user: User = Depends(current_user)):
+    with Session.begin() as s:
+        s.get(User, user.id).consent_at = now()
+    return {"ok": True}
+
+
+@app.delete("/api/me")
+def delete_me(user: User = Depends(current_user)):
+    """Hapus data pribadi. Catatan pembayaran disimpan (tanpa nama & email) buat pembukuan."""
+    with Session.begin() as s:
+        s.execute(delete(CustomGame).where(CustomGame.user_id == user.id))
+        row = s.get(User, user.id)
+        row.email = row.name = ""
+        row.consent_at = None
+    return {"ok": True}
+
+
+# ------------------------------------------------------------------ game
+class EventIn(BaseModel):
+    players: int = Field(12, ge=2, le=60)
+    duration_min: int = Field(20, ge=5, le=60)
+    event_type: str = "komunitas"
+    topic: str = Field("", max_length=80)
+
+
+@app.get("/api/options")
+def options():
+    return {"event_types": EVENT_TYPES}
+
+
+@app.post("/api/recommend")
+def recommend(body: EventIn, _: User = Depends(current_user)):
+    recs = library.recommend(normalize_params(body.model_dump()), k=5)
+    return {"games": [{"id": r["game_id"], "name": r["name"], "reasons": r["reasons"]} for r in recs]}
+
+
+class IdeaIn(BaseModel):
+    idea: str = Field("", max_length=500)
+
+
+@app.post("/api/custom-games")
+def create_custom_game(body: IdeaIn, user: User = Depends(consented_user)):
+    with Session() as s:
+        if not entitlements.current_plan(s, user.id).limits.custom_games:
+            raise HTTPException(402, "Game custom cuma ada di paket premium.")
+        names = {g.spec["name"] for g in s.scalars(select(CustomGame).where(CustomGame.user_id == user.id))}
+    if len(names) >= MAX_CUSTOM_GAMES:
+        raise HTTPException(409, f"Maksimal {MAX_CUSTOM_GAMES} game custom. Hapus yang lama dulu ya.")
+    spec, _ = design_game(body.idea, avoid=names)
+    ok, errs, clean = validate(spec)
+    if not ok:
+        raise HTTPException(422, "Ide gamenya belum lolos aturan: " + "; ".join(errs))
+    gid = "c_" + uuid.uuid4().hex[:12]
+    with Session.begin() as s:
+        s.add(CustomGame(id=gid, user_id=user.id, spec={**clean, "id": gid, "custom": True}))
+    return {"id": gid, "name": clean["name"], "desc": clean["desc"], "rules": clean["rules"]}
+
+
+@app.delete("/api/custom-games/{game_id}")
+def delete_custom_game(game_id: str, user: User = Depends(current_user)):
+    with Session.begin() as s:
+        s.execute(delete(CustomGame).where(CustomGame.id == game_id, CustomGame.user_id == user.id))
+    return {"ok": True}
+
+
+def _find_game(game_id: str, user_id: str) -> dict:
+    if game_id.startswith("c_"):
+        with Session() as s:
+            row = s.get(CustomGame, game_id)
+        if row is None or row.user_id != user_id:
+            raise HTTPException(404, "Game ga ketemu.")
+        return row.spec
+    game = get_game(game_id)
+    if game is None:
+        raise HTTPException(404, "Game ga ketemu.")
+    return game
+
+
+def _material(file: UploadFile | None, text: str, topic: str):
+    try:
+        if file is not None:
+            return parse_bytes(file.filename or "materi.txt", file.file.read(MAX_UPLOAD_MB * 1024 * 1024 + 1))
+        if text.strip():
+            return from_text(text, name="materi", doc_type="txt")
+    except DocumentError as e:
+        raise HTTPException(422, str(e)) from e
+    except Exception as e:      # PDF/DOCX rusak: parser-nya bisa lempar macam-macam error
+        log.warning("dokumen gagal dibaca: %s", type(e).__name__)
+        raise HTTPException(422, "Filenya ga bisa dibaca. Coba file lain atau tempel teksnya.") from e
+    topic = topic.strip() or "pengetahuan umum"
+    return from_text(f"Topik: {topic}. Buat pertanyaan seputar {topic} yang umum diketahui masyarakat Indonesia.",
+                     name=topic)
+
+
+@app.post("/api/rooms")
+def create_room(game_id: str = Form(...), players: int = Form(12, ge=2, le=60), duration_min: int = Form(20, ge=5, le=60),
+                event_type: str = Form("komunitas"), topic: str = Form("", max_length=80),
+                text: str = Form("", max_length=60_000), file: UploadFile | None = File(None),
+                user: User = Depends(consented_user)):
+    game = _find_game(game_id, user.id)
+    doc = _material(file, text, topic)
+    params = normalize_params({"players": players, "duration_min": duration_min, "event_type": event_type, "topic": topic})
+    usage_id, plan = entitlements.reserve_room(user.id, players, game_id, bool(game.get("custom")))
+    try:
+        n, sec = library.rounds_for(params["duration_min"], game)
+        items, meta = generate_rounds(doc, game, n, params["topic"], use_llm=bool(provider_names()))
+        if not items:
+            raise HTTPException(422, "Kontennya ga bisa dibuat dari materi ini. Coba materi yang lebih panjang.")
+        room = rooms.create_room(game, items, sec, {**params, "limit": plan.limits.players}, {**meta, "doc": doc.name})
+    except Exception as e:
+        entitlements.finish_room(usage_id, "", charged=False)
+        if isinstance(e, HTTPException):
+            raise
+        log.exception("gagal bikin room")
+        raise HTTPException(502, "Room gagal dibuat. Kuota lu ga kepotong, coba lagi ya.") from e
+    by_ai = meta["provider"] != "offline"      # AI gagal total = konten cadangan, jangan makan kuota orang
+    entitlements.finish_room(usage_id, room["room_code"], charged=by_ai)
+    return {"code": room["room_code"], "host_url": room["host_url"], "player_url": room["player_url"],
+            "game": game["name"], "items": len(items), "by_ai": by_ai, "max_players": plan.limits.players}
+
+
+# ------------------------------------------------------------------ pembayaran
+class CheckoutIn(BaseModel):
+    product: str
+
+
+@app.post("/api/checkout")
+def checkout(body: CheckoutIn, user: User = Depends(consented_user)):
+    order = billing.checkout(user, body.product)
+    return {"order_id": order.id, "pay_url": order.pay_url}
+
+
+@app.post("/api/orders/{order_id}/sync")
+def sync_order(order_id: str, user: User = Depends(current_user)):
+    with Session() as s:
+        order = s.get(Order, order_id)
+    if order is None or order.user_id != user.id:
+        raise HTTPException(404, "Order ga ketemu.")
+    return {"status": billing.sync_order(order_id)}
+
+
+@app.post("/api/tickets/{grant_id}/activate")
+def activate(grant_id: int, user: User = Depends(current_user)):
+    entitlements.activate_ticket(user.id, grant_id)
+    return {"ok": True}
+
+
+@app.post("/api/webhooks/midtrans")
+async def midtrans_webhook(request: Request):
+    try:
+        n = await request.json()
+    except ValueError as e:
+        raise HTTPException(400, "bukan JSON") from e
+    if not isinstance(n, dict) or not billing.valid_signature(n):
+        raise HTTPException(403, "signature salah")
+    return await run_in_threadpool(_handle_notification, str(n["order_id"]))
+
+
+def _handle_notification(order_id: str) -> dict:
+    with Session() as s:
+        known = s.get(Order, order_id) is not None
+    if not known:              # tombol "tes notifikasi" di dashboard Midtrans pakai order palsu
+        return {"ok": True, "ignored": True}
+    return {"ok": True, "status": billing.sync_order(order_id)}

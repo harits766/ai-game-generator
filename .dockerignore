@@ -1,0 +1,6 @@
+.git
+web
+notebooks
+data/runtime
+.streamlit
+**/__pycache__

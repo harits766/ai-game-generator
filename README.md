@@ -7,6 +7,9 @@ bareng: **layar host di laptop, peserta di HP masing-masing** (realtime, ala Kah
 
 > Capstone Project **Data Science & Generative AI** (Celerates, 26 Nov - 18 Des 2026).
 
+> Versi berbayarnya, **Sigmagenk Arena**, jalan di `api/` + `web/studio/`: login Google, paket gratis/premium, bayar
+> lewat Midtrans. Cara buka: [docs/LAUNCH.md](docs/LAUNCH.md).
+
 ## Masalah dan solusi
 
 Pas kumpul, orang-orang sering sibuk sama HP masing-masing. Game ice breaking yang ada (Kahoot, Quizizz, Undercover)
@@ -149,6 +152,8 @@ admin_app.py            app ADMIN Streamlit terpisah, berpassword (Monitoring, T
 ui/                     halaman + komponen Streamlit
 core/                   agent, lc_agent, llm, generator, documents, catalog, library, rooms (Firebase),
                         trend_model, appeal, ground_truth, rules, storage, config
+api/                    API produk berbayar (FastAPI): login, paket & kuota, pembayaran Midtrans, bikin room
+web/studio/             studio host versi web (login Google, bikin room, beli paket)
 web/                    web arena (index.html, css/, js/app.js, js/games/{kuis,tabu,frekuensi,undercover,gelombang}.js)
 data_engineering/       pipeline Data Engineer (sumber, ETL, fitur, validasi, EDA)
 scripts/                train_model, train_appeal_model, score_library, update_ground_truth, build_notebook

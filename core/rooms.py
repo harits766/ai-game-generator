@@ -120,8 +120,9 @@ def build_payload(game: dict, items: list[dict], sec: int, params: dict, meta: d
         base = get_game(game["base_game"])
         ai["custom"] = {"name": game["name"], "emoji": "🧪", "blurb": game.get("desc", ""),
                         "steps": list(game.get("rules", []))[:7], "base": base["name"]}
+    limit = {"limit": int(params["limit"])} if params.get("limit") else {}      # maks pemain dari paket host
     return {
-        "meta": {"createdAt": now, "ai": ai, "timers": {eng["engine"]: {TIMER_KEY[eng["engine"]]: int(sec)}},
+        "meta": {**limit, "createdAt": now, "ai": ai, "timers": {eng["engine"]: {TIMER_KEY[eng["engine"]]: int(sec)}},
                  "say": {"text": f"Room {game['name']} siap! Scan QR atau ketik kode room di HP.", "ts": now}},
         "stage": {"g": "menu", "k": "menu_0", "at": now},
         "teams": {"A": 0, "B": 0},

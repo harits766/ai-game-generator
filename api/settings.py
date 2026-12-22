@@ -1,0 +1,20 @@
+"""Konfigurasi API dari environment variable."""
+from __future__ import annotations
+
+import os
+
+FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "ai-game-arena-capstone")
+WEB_URL = os.environ.get("WEB_URL", "http://localhost:8000").rstrip("/")
+# Alamat web yang boleh manggil API dari browser. Bisa lebih dari satu, pisah pakai koma.
+ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", WEB_URL).split(",") if o.strip()]
+MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
+MIDTRANS_PRODUCTION = os.environ.get("MIDTRANS_PRODUCTION", "0") == "1"
+
+
+def database_url() -> str:
+    url = os.environ.get("DATABASE_URL", "sqlite:///data/runtime/arena.db")
+    # Neon/Supabase ngasih "postgresql://"; SQLAlchemy perlu nama driver-nya.
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
