@@ -249,7 +249,7 @@ def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bo
         system = (f"{SYSTEM}\n\nIsi form sekarang: {f['players']} pemain, {f['duration_min']} menit, acara {f['event_type']}, "
                   f"topik {f['topic'] or '-'}, materi {material or 'belum ada'}.")
         try:
-            for ev in stream_agent(chat_models(0.4), tools.spec(), system, history, FINAL, MAX_CALLS):
+            for ev in stream_agent(chat_models(0.4), tools.spec(), system, history, "cari_game", FINAL, MAX_CALLS):
                 if "text" in ev:
                     text = ev["text"]
                 elif ev["tool"] in FINAL:
