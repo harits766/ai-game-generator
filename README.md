@@ -12,7 +12,7 @@ bareng: **layar host di laptop, peserta di HP masing-masing** (realtime, ala Kah
 
 ## Masalah dan solusi
 
-Pas kumpul, orang-orang sering sibuk sama HP masing-masing. Game ice breaking yang ada (Kahoot, Quizizz, Undercover)
+Pas kumpul, orang-orang sering sibuk sama HP masing-masing. Game ice breaking yang ada (aplikasi kuis, game kartu)
 kaku: harus disiapin manual sama admin dan susah disesuaikan sama tema/materi acara. Ini juga masalah nyata tim
 HC/HR yang sering kesulitan nyiapin ice breaking. Aplikasi ini bikin HP jadi alat main bareng, dengan game yang
 dipilih dari tren nyata dan kontennya dibikin otomatis dari materi acara.
@@ -45,11 +45,15 @@ dipilih dari tren nyata dan kontennya dibikin otomatis dari materi acara.
 | Game | Mesin web | Konten dari AI | Pemain |
 |---|---|---|---|
 | ⚡ Kuis Kilat | `kuis` | soal pilihan ganda dari materi | 2-60 |
-| 🚫 Tabu Kilat | `tabu` | istilah + 4 kata terlarang | 4-40 |
+| 🚫 Kata Terlarang | `tabu` | istilah + 4 kata terlarang | 4-40 |
 | 🧠 Satu Frekuensi | `frekuensi` | pertanyaan terbuka, jawaban mayoritas menang | 3-60 |
-| 🕵️ Undercover | `undercover` | pasangan kata mirip (warga vs penyusup) | 4-20 |
+| 🕵️ Penyusup | `undercover` | pasangan kata mirip (warga vs penyusup) | 4-20 |
 | 🎚️ Gelombang Pikiran | `gelombang` | spektrum dua kutub | 4-30 |
 | 🧪 Slot custom | salah satu mesin di atas | nama + 4-7 aturan + konten dari chain desainer | sesuai game dasar |
+
+**Menu 15 game (versi berbayar):** arena dan studio nampilin 15 game (`data_engineering/catalog/menu_games.json`), semuanya
+punya engine sendiri di `web/js/games/`. 12 game diurutin dari pageviews Wikipedia lewat `scripts/menu_trend.py`, 3 sisanya
+masuk "Pilihan kami" karena datanya belum kuat. Library capstone di atas tetap 5 game + 1 slot custom.
 
 Katalog dari Data Engineer: `data_engineering/catalog/games_catalog.json`. Game custom wajib lolos aturan kunci
 (`core/rules.py`) dan main di atas salah satu dari 5 mesin, jadi AI ga pernah nulis kode.

@@ -20,7 +20,7 @@ Yang dijaga rules ([tes emulator](../tests/test_firebase_rules.py), 42 skenario)
 - Semua orang wajib login anonim. Tanpa login ga bisa baca/tulis apa pun.
 - Room cuma bisa dibikin bareng token host rahasia (`roomsecrets/<KODE>`, ga bisa dibaca siapa pun). Yang boleh ngubah room cuma uid di `rooms/<KODE>/hosts`; laptop lain bisa jadi host kalau pegang link host (tokennya dicek rules).
 - Pemain cuma bisa nulis profilnya sendiri (nama, avatar, online) dan jawabannya sendiri. Poin, kubu, soal, stage, skor tim: host doang.
-- Kata rahasia (Undercover dll.) cuma kebaca pemiliknya.
+- Kata rahasia (Penyusup dll.) cuma kebaca pemiliknya.
 
 ## 2. Netlify (arena)
 

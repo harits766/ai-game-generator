@@ -13,9 +13,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
 from core import brands, library
-from core.agent import (ASK_DETAILS, conversation_params, is_game_request, normalize_params, shown_games, wants_alt,
-                        wants_design)
-from core.catalog import GAMES, get_game
+from core.agent import (ASK_DETAILS, conversation_params, is_game_request, normalize_params, wants_alt, wants_design)
+from core.catalog import MENU_GAMES, get_game
 from core.config import EVENT_TYPES
 from core.llm import provider_names, structured
 
@@ -89,12 +88,12 @@ def _offline(body: ChatIn, games: list[dict]) -> Turn:
     history = [m.model_dump() for m in body.messages]
     text = history[-1]["content"]
     prev = next((m["content"] for m in reversed(history[:-1]) if m["role"] == "assistant"), "")
-    if not is_game_request(text, prev):
+    if not is_game_request(text, prev) and not library.game_mentioned(text, games):
         return Turn(reply=ASK_DETAILS.replace("*", ""), action="chat")
     if wants_design(text):
         return Turn(reply="Boleh, kita bikin game baru dari ide itu.", action="custom", idea=text[:500])
-    named = None if wants_alt(text) else library.game_mentioned(text) or library.game_mentioned(prev)
-    seen = shown_games(history[:-1])
+    named = None if wants_alt(text) else library.game_mentioned(text, games) or library.game_mentioned(prev, games)
+    seen = {g["id"] for m in history[:-1] if m["role"] == "assistant" for g in library.games_mentioned(m["content"], games)}
     pick = next((g for g in games if named and g["id"] == named["id"]), None) \
         or next((g for g in games if g["id"] not in seen), games[0])
     p = conversation_params(history)
@@ -111,12 +110,12 @@ def answer(user_id: str, body: ChatIn) -> dict:
         own = [g.spec for g in s.scalars(select(CustomGame).where(CustomGame.user_id == user_id))] \
             if limits.custom_games else []
     form = body.model_dump(include={"players", "duration_min", "event_type", "topic"})
-    recs = library.recommend({**normalize_params(form), "has_material": bool(body.material)}, k=50)
+    recs = library.recommend_menu({**normalize_params(form), "has_material": bool(body.material)})
     games = [{"id": r["game_id"], "name": r["name"], "desc": game["desc"], "why": ", ".join(r["reasons"])}
              for r in recs if (game := get_game(r["game_id"]))]
     if not games:              # isi form ga cocok buat game mana pun, mis. cuma 2 pemain
         games = [{"id": g["id"], "name": g["name"], "desc": g["desc"], "why": f"mulai {g['min_players']} pemain"}
-                 for g in GAMES]
+                 for g in MENU_GAMES]
     games += [{"id": g["id"], "name": g["name"], "desc": g["desc"], "why": "game custom punya host"} for g in own]
 
     turn = None

@@ -11,7 +11,7 @@ const g = {
   id: 'gelombang', name: 'Gelombang Pikiran', emoji: '🎚️', group: 'heboh',
   timers: [{ k: 'clue', label: 'Waktu mikir clue', def: 60 }, { k: 'guess', label: 'Waktu geser slider', def: 45 }, { k: 'steal', label: 'Waktu curi poin', def: 15 }],
   blurb: 'Satu orang kasih clue, kubunya geser slider nebak posisi rahasia di spektrum.',
-  steps: ['Muncul 2 kutub, misal "Hal Sepele ↔ Bikin Overthinking".', 'Si Cenayang liat posisi target rahasia (0-100) dan kasih 1 clue.', 'Kubunya diskusi & geser slider di HP, rata-ratanya jadi tebakan.', 'Kubu lawan nebak: target lebih kiri atau kanan? Bener = bonus.'],
+  steps: ['Muncul 2 kutub, misal "Hal Sepele ↔ Bikin Overthinking".', 'Si Pemberi Kode liat posisi target rahasia (0-100) dan kasih 1 clue.', 'Kubunya diskusi & geser slider di HP, rata-ratanya jadi tebakan.', 'Kubu lawan nebak: target lebih kiri atau kanan? Bener = bonus.'],
   say: 'Gelombang Pikiran! Satu frekuensi gak sama kubu lu? 🎚️',
   min: 4,
   async start(C) {
@@ -50,7 +50,7 @@ const g = {
     if (st.phase === 'clue') {
       if (C.me.id === st.psychic) {
         const t = (C.secret || {}).target;
-        return `<div class="card"><h2>🔮 Lu Si Cenayang!</h2>${head}<div class="dial"><div class="zone" style="left:${t - 4}%;width:8%" data-l="🎯"></div></div>
+        return `<div class="card"><h2>🔮 Lu Si Pemberi Kode!</h2>${head}<div class="dial"><div class="zone" style="left:${t - 4}%;width:8%" data-l="🎯"></div></div>
           <p>Target: <b>${t}</b>. Kasih 1 clue yang posisinya kira-kira di situ.</p>${timer(st.endsAt, CDUR(C), false)}<input id="wclue" class="big-input" maxlength="60" placeholder="Clue lu..."><button class="btn primary xl" data-act="clue">Kirim Clue</button></div>`;
       }
       return wait(`${C.pl(st.psychic).name} lagi mikirin clue...`, myTeam ? 'Lu bagian nebak, siap-siap!' : 'Kubu lawan yang nebak, lu bisa curi poin nanti.');
@@ -60,7 +60,7 @@ const g = {
         return `<div class="card"><div class="quote">🔮 "${esc(st.clue)}"</div>${head}<input type="range" id="wslide" min="0" max="100" value="${C.mine ? C.mine.v : 50}" data-act-input="slide">
           <p class="center">Posisi lu: <b id="myv">${C.mine ? C.mine.v : 50}</b> • Rata-rata kubu: <b id="avgv">${avg(C, st) ?? '-'}</b></p>${timer(st.endsAt, GDUR(C), false)}<p class="muted center">Diskusi bareng kubu! Yang dipake rata-rata semua slider.</p></div>`;
       }
-      return `<div class="card center"><div class="quote">🔮 "${esc(st.clue)}"</div>${head}<p class="muted">${myTeam ? 'Lu Si Cenayang, diem aja ya 🤐' : 'Kubu lawan lagi nebak... dengerin diskusinya buat curi poin!'}</p></div>`;
+      return `<div class="card center"><div class="quote">🔮 "${esc(st.clue)}"</div>${head}<p class="muted">${myTeam ? 'Lu Si Pemberi Kode, diem aja ya 🤐' : 'Kubu lawan lagi nebak... dengerin diskusinya buat curi poin!'}</p></div>`;
     }
     if (st.phase === 'steal') {
       const dial = `<div class="dial">${needle(st.guess, 'team')}</div>`;

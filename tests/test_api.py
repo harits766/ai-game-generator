@@ -11,7 +11,7 @@ from sqlalchemy import select
 
 from api import auth, billing, chat, db, entitlements, main, settings
 from core import agent, library
-from core.catalog import get_game
+from core.catalog import MENU_GAMES, get_game
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PROJECT = settings.FIREBASE_PROJECT_ID
@@ -392,8 +392,20 @@ def test_qris_delete_account(shop):
 def test_commercial_scores_use_wikipedia_only(env):
     ml = library.ml_scores()
     assert not [c for c in ml.columns if "appeal" in c or "gtrends" in c]
+
+
+# ------------------------------------------------------------------ menu 15 game
+def test_recommend_offers_menu_games(env):
     recs = env.post("/api/recommend", headers=h(), json={"players": 12}).json()["games"]
-    assert len(recs) == 5
+    assert len(recs) == 15 and all(r["reasons"] for r in recs)
+    few = {r["id"] for r in env.post("/api/recommend", headers=h(), json={"players": 2}).json()["games"]}
+    assert "werewolf" not in few and "bingo" in few
+
+
+def test_game_without_content_is_free(env):
+    r = room(env, game_id="werewolf")
+    assert r.status_code == 200 and r.json()["items"] == 0
+    assert me(env)["plan"]["left"] == 3
 
 
 # ------------------------------------------------------------------ chat Game Master & editor game custom
@@ -411,10 +423,10 @@ def fake_ai(monkeypatch, **turn):
 
 
 def test_chat_proposes_but_never_creates_room(env, monkeypatch):
-    calls = fake_ai(monkeypatch, reply="Coba Tabu Kilat", action="room", game_id="tabu_kilat", players=14)
+    calls = fake_ai(monkeypatch, reply="Coba Kata Terlarang", action="room", game_id="tabu_kilat", players=14)
     r = ask(env, "arisan 14 orang", topic="masakan").json()
     assert r["by_ai"] and len(calls) == 1
-    assert r["proposal"] | {"desc": ""} == {"kind": "room", "game_id": "tabu_kilat", "name": "Tabu Kilat", "desc": "",
+    assert r["proposal"] | {"desc": ""} == {"kind": "room", "game_id": "tabu_kilat", "name": "Kata Terlarang", "desc": "",
                                             "players": 14, "duration_min": 20, "event_type": "komunitas", "topic": "masakan"}
     assert me(env)["plan"]["left"] == 3
 
@@ -437,6 +449,19 @@ def test_chat_works_without_ai(env, monkeypatch):
     assert other["proposal"]["game_id"] != r["proposal"]["game_id"]
     assert ask(env, "halo").json()["proposal"] is None
     assert ask(env, "gua punya ide game baru, balapan jawab").json()["proposal"]["kind"] == "custom"
+
+
+def test_chat_offers_menu_games(env, monkeypatch):
+    calls = fake_ai(monkeypatch, reply="Coba Malam Serigala", action="room", game_id="werewolf")
+    p = ask(env, "game buat 12 orang").json()["proposal"]
+    assert p["game_id"] == "werewolf" and p["name"] == "Malam Serigala"
+    assert all(g["name"] in calls[0] for g in MENU_GAMES)
+    fake_ai(monkeypatch)                          # tanpa AI, nama umum yang diketik host tetap nyambung
+    for said, gid in (("main werewolf dong", "werewolf"), ("mau truth or dare", "truth_or_dare"),
+                      ("bikin undercover", "undercover"), ("gas kata terlarang", "tabu_kilat"), ("main tts yuk", "teka_teki_silang")):
+        r = ask(env, said).json()
+        assert r["proposal"]["game_id"] == gid
+    assert "undercover" not in ask(env, "bikin undercover").json()["reply"].lower()
 
 
 def test_chat_limits(env, monkeypatch):

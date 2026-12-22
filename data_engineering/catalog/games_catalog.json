@@ -60,7 +60,7 @@
     },
     {
       "game_id": "tabu_kilat",
-      "name": "Tabu Kilat",
+      "name": "Kata Terlarang",
       "category": "kompetisi_kubu",
       "mechanic_primary": "word",
       "mechanics": [
@@ -167,7 +167,7 @@
     },
     {
       "game_id": "undercover",
-      "name": "Undercover",
+      "name": "Penyusup",
       "category": "aksi_heboh",
       "mechanic_primary": "social_deduction",
       "mechanics": [

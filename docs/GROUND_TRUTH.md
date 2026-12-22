@@ -15,11 +15,11 @@ Skor = (1 - w) x [0,65 x tren + 0,35 x daya tarik] + w x request in-app, w = 0.0
 
 | # | Game | Skor | Wikipedia views/minggu | Momentum Wikipedia (prediksi) | Google Trends ID | Prediksi rating BGG | Request 28 hari |
 |---|---|---|---|---|---|---|---|
-| 1 | Undercover (`undercover`) | 68.9 | 4,050 | -0.410 | 1.8 | 6.46 | 0 |
+| 1 | Penyusup (`undercover`) | 68.9 | 4,050 | -0.410 | 1.8 | 6.46 | 0 |
 | 2 | Gelombang Pikiran (`gelombang_pikiran`) | 51.8 | 625 | +0.096 | 0.0 | 5.98 | 0 |
 | 3 | Kuis Kilat (`kuis_kilat`) | 50.9 | 4,639 | +0.011 | 75.8 | 6.11 | 0 |
 | 4 | Satu Frekuensi (`satu_frekuensi`) | 46.0 | 7,878 | -0.215 | 5.3 | 5.88 | 0 |
-| 5 | Tabu Kilat (`tabu_kilat`) | 35.8 | 632 | -0.172 | 15.9 | 6.06 | 0 |
+| 5 | Kata Terlarang (`tabu_kilat`) | 35.8 | 632 | -0.172 | 15.9 | 6.06 | 0 |
 
 ## 2. Slot game custom (ke-6)
 

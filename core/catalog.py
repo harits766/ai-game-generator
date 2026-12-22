@@ -57,10 +57,30 @@ GAMES: list[dict] = list(games())
 GAME_BY_ID = {g["id"]: g for g in GAMES}
 
 
+# Menu 15 game (arena + studio berbayar): 5 game library di atas + 10 game tambahan yang engine-nya juga beneran ada.
+# GAMES sengaja tetap 5, karena skor ML, ground truth, dan game dasar buat game custom dikunci ke situ.
+def _to_menu_game(m: dict) -> dict:
+    if m["game_id"] in GAME_BY_ID:
+        return {**GAME_BY_ID[m["game_id"]], "wiki": m["wiki"]}
+    return {"id": m["game_id"], "name": m["name"], "desc": m["description"], "engine": m["engine"], "emoji": m["emoji"],
+            "content": m["content"], "min_players": m["players_min"], "max_players": m["players_max"],
+            "ideal_min": m["players_ideal_min"], "ideal_max": m["players_ideal_max"], "duration_min": m["duration_min"],
+            "team_based": m["team_based"], "conversation_depth": m["conversation_depth"],
+            "from_material": m["customizable_from_material"], "event_prior": m["event_prior"], "wiki": m["wiki"],
+            "modes": ["offline", "online", "hybrid"]}
+
+
+MENU_GAMES: tuple[dict, ...] = tuple(
+    _to_menu_game(m) for m in json.loads(CATALOG_PATH.with_name("menu_games.json").read_text(encoding="utf-8"))["games"])
+MENU_BY_ID = {g["id"]: g for g in MENU_GAMES}
+
+
 def get_game(game_id: str, extra: dict | None = None) -> dict | None:
     """Cari game di library, atau di dict tambahan (game custom slot ke-6)."""
     if game_id in GAME_BY_ID:
         return GAME_BY_ID[game_id]
+    if game_id in MENU_BY_ID:
+        return MENU_BY_ID[game_id]
     if extra and game_id in extra:
         return extra[game_id]
     return None
@@ -68,4 +88,5 @@ def get_game(game_id: str, extra: dict | None = None) -> dict | None:
 
 def engine_of(game: dict) -> dict:
     """Engine web + jenis konten untuk game library atau custom (custom ikut game dasarnya)."""
-    return ENGINES[game.get("base_game") or game["id"]]
+    gid = game.get("base_game") or game["id"]
+    return ENGINES.get(gid) or MENU_BY_ID[gid]

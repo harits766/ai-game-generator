@@ -4,7 +4,17 @@ import tabu from './tabu.js';
 import frekuensi from './frekuensi.js';
 import undercover from './undercover.js';
 import gelombang from './gelombang.js';
+import kibul from './kibul.js';
+import receh from './receh.js';
+import sipaling from './sipaling.js';
+import siapa from './siapa.js';
+import gambar from './gambar.js';
+import bingo from './bingo.js';
+import tts from './tts.js';
+import tod from './tod.js';
+import werewolf from './werewolf.js';
+import life from './life.js';
 
 export const GAMES = {};
-[kuis, tabu, frekuensi, undercover, gelombang, board].forEach((g) => { GAMES[g.id] = g; });
+[kuis, tabu, frekuensi, undercover, gelombang, kibul, receh, sipaling, siapa, gambar, bingo, tts, tod, werewolf, life, board].forEach((g) => { GAMES[g.id] = g; });
 GAMES.menu = makeMenu(GAMES);

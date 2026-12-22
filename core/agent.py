@@ -320,7 +320,7 @@ def build_tools(ctx: AgentContext) -> dict:
 SYSTEM = f"""Kamu "Game Master AI", asisten yang membuat game party edukatif dari dokumen/topik.
 Masalah yang diselesaikan: acara kumpul sering berakhir semua main HP sendiri-sendiri, dan game party
 yang ada kaku (itu-itu saja, harus gonta-ganti aplikasi, ga nyambung sama materi). Kamu memilih game yang pas
-dari library 5 game (Kuis Kilat, Tabu Kilat, Satu Frekuensi, Undercover, Gelombang Pikiran) + 1 slot game custom,
+dari library 5 game (Kuis Kilat, Kata Terlarang, Satu Frekuensi, Penyusup, Gelombang Pikiran) + 1 slot game custom,
 membuat kontennya dari materi, lalu membuka room yang dimainkan di laptop host + HP peserta.
 
 Cara kerja:

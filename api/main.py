@@ -120,7 +120,7 @@ def chat_message(body: chat.ChatIn, user: User = Depends(consented_user)):
 
 @app.post("/api/recommend")
 def recommend(body: EventIn, _: User = Depends(current_user)):
-    recs = library.recommend(normalize_params(body.model_dump()), k=5)
+    recs = library.recommend_menu(normalize_params(body.model_dump()))
     return {"games": [{"id": r["game_id"], "name": r["name"], "reasons": r["reasons"]} for r in recs]}
 
 
@@ -226,8 +226,11 @@ def create_room(game_id: str = Form(...), players: int = Form(12, ge=2, le=60), 
     usage_id, plan = entitlements.reserve_room(user.id, players, game_id, bool(game.get("custom")))
     try:
         n, sec = library.rounds_for(params["duration_min"], game)
-        items, meta = generate_rounds(doc, game, n, params["topic"], use_llm=bool(provider_names()))
-        if not items:
+        if n:
+            items, meta = generate_rounds(doc, game, n, params["topic"], use_llm=bool(provider_names()))
+        else:                       # game tanpa konten (Malam Serigala): ga manggil AI, ga makan kuota
+            items, meta = [], {"provider": "offline"}
+        if n and not items:
             raise HTTPException(422, "Kontennya ga bisa dibuat dari materi ini. Coba materi yang lebih panjang.")
         room = rooms.create_room(game, items, sec, {**params, "limit": plan.limits.players}, {**meta, "doc": doc.name})
     except Exception as e:

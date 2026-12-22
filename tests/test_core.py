@@ -234,7 +234,7 @@ def test_agent_that_only_recommends_still_gets_room(monkeypatch):
     A = _fake_agent_run(monkeypatch, [
         AIMessage("", tool_calls=[{"name": "recommend_games",
                                    "args": {"players": 10, "mode": "offline"}, "id": "1"}]),
-        AIMessage('Aku rekomendasikan "Tabu Kilat". Mau langsung main "Tabu Kilat"?'),
+        AIMessage('Aku rekomendasikan "Kata Terlarang". Mau langsung main "Kata Terlarang"?'),
     ])
     ctx = A.AgentContext(use_llm=True)
     answer, trace, eng = A.chat(ctx, [{"role": "user", "content": "Buat sebuah Game offline utk 10 orang"}])
@@ -247,27 +247,27 @@ def test_agent_that_only_recommends_still_gets_room(monkeypatch):
 def test_agent_display_name_resolves(monkeypatch):
     from langchain_core.messages import AIMessage
     A = _fake_agent_run(monkeypatch, [
-        AIMessage("", tool_calls=[{"name": "create_room", "args": {"game_id": "Tabu Kilat"}, "id": "1"}]),
+        AIMessage("", tool_calls=[{"name": "create_room", "args": {"game_id": "Kata Terlarang"}, "id": "1"}]),
         AIMessage("Room siap"),
     ])
     ctx = A.AgentContext(use_llm=True)
     answer, trace, _ = A.chat(ctx, [{"role": "user", "content": "tabu kilat"}])
-    assert trace[0]["result"]["game"] == "Tabu Kilat"
+    assert trace[0]["result"]["game"] == "Kata Terlarang"
     assert "host=1" in answer
 
 
 def test_agent_denies_named_game_but_room_still_made(monkeypatch):
     from langchain_core.messages import AIMessage
     A = _fake_agent_run(monkeypatch, [
-        AIMessage('Maaf, game "Tabu Kilat" belum terdaftar di library.'),
+        AIMessage('Maaf, game "Kata Terlarang" belum terdaftar di library.'),
     ])
     ctx = A.AgentContext(use_llm=True)
     hist = [{"role": "user", "content": "Buat game offline 10 orang"},
-            {"role": "assistant", "content": 'Aku rekomendasikan "Tabu Kilat". Mau langsung main?'},
+            {"role": "assistant", "content": 'Aku rekomendasikan "Kata Terlarang". Mau langsung main?'},
             {"role": "user", "content": "tabu kilat"}]
     answer, trace, _ = A.chat(ctx, hist)
     assert "belum terdaftar" not in answer and "host=1" in answer
-    assert ctx.rooms and ctx.rooms[0]["game"] == "Tabu Kilat"
+    assert ctx.rooms and ctx.rooms[0]["game"] == "Kata Terlarang"
 
 
 def test_trend_question_does_not_force_room(monkeypatch):
@@ -282,7 +282,7 @@ def test_trend_question_does_not_force_room(monkeypatch):
 
 
 def test_find_game_by_name():
-    assert library.find_game("Tabu Kilat")["id"] == "tabu_kilat"
+    assert library.find_game("Kata Terlarang")["id"] == "tabu_kilat"
     assert library.find_game("tabu-kilat")["id"] == "tabu_kilat"
     assert library.find_game("tabu_kilat")["id"] == "tabu_kilat"
     assert library.find_game("catur") is None

@@ -3,14 +3,14 @@ import { UNDERCOVER } from '../data.js';
 import { fresh, shuffle, norm } from '../ui.js';
 
 const VDUR = (C) => dur(C, 'undercover', 'vote', 60);
-const ROLE = { w: { n: 'Warga', e: '🧑‍🌾' }, u: { n: 'Undercover', e: '🕵️' }, x: { n: 'Mr. White', e: '👻' } };
+const ROLE = { w: { n: 'Warga', e: '🧑‍🌾' }, u: { n: 'Penyusup', e: '🕵️' }, x: { n: 'Kosongan', e: '👻' } };
 
 const g = {
-  id: 'undercover', name: 'Undercover', emoji: '🕵️', group: 'heboh',
+  id: 'undercover', name: 'Penyusup', like: 'Undercover', emoji: '🕵️', group: 'heboh',
   timers: [{ k: 'vote', label: 'Waktu voting', def: 60 }],
-  blurb: 'Semua dapet kata rahasia. Ada penyusup yang katanya beda. Cari dia!',
-  steps: ['Mayoritas dapet kata Warga, 1-3 orang dapet kata mirip (Undercover), 1 orang layarnya kosong (Mr. White).', 'Gantian sebut 1 kata petunjuk soal kata lu. Jangan terlalu jelas!', 'Diskusi heboh, terus vote di HP siapa yang dicurigai.', 'Mr. White yang ketangkep boleh nebak kata Warga buat menang.'],
-  say: 'Undercover! Di antara kita ada penyusup... siapa ya? 👀',
+  blurb: 'Semua dapet kata rahasia, tapi ada yang katanya beda. Bongkar penyusupnya!',
+  steps: ['Mayoritas dapet kata Warga, 1-3 orang dapet kata mirip (Penyusup), 1 orang layarnya kosong (Kosongan).', 'Gantian sebut 1 kata petunjuk soal kata lu. Jangan terlalu jelas!', 'Diskusi heboh, terus vote di HP siapa yang dicurigai.', 'Kosongan yang ketangkep boleh nebak kata Warga buat menang.'],
+  say: 'Hati-hati, di antara kita ada penyusup... siapa ya? 👀',
   min: 4,
   async start(C) { await C.H.setStage('undercover', { phase: 'intro' }); },
   host(C) {
@@ -18,18 +18,18 @@ const g = {
     const n = C.active.length;
     if (st.phase === 'intro') {
       const u = n <= 7 ? 1 : n <= 13 ? 2 : 3;
-      return intro(g, `<div class="row"><label style="flex:1">Undercover<input id="ucn" type="number" min="1" max="4" value="${u}"></label><label style="flex:1">Mr. White<input id="ucx" type="number" min="0" max="2" value="${n >= 6 ? 1 : 0}"></label></div>`) + bar(btn('deal', '🃏 Bagi kartu', 'primary xl'));
+      return intro(g, `<div class="row"><label style="flex:1">Penyusup<input id="ucn" type="number" min="1" max="4" value="${u}"></label><label style="flex:1">Kosongan<input id="ucx" type="number" min="0" max="2" value="${n >= 6 ? 1 : 0}"></label></div>`) + bar(btn('deal', '🃏 Bagi kartu', 'primary xl'));
     }
     const alive = st.alive || [];
     const roles = C.H.mem.roles || {};
     const roster = `<div class="chips">${alive.map((id) => chip(C.pl(id), ` <small>${ROLE[roles[id]]?.e || ''}</small>`)).join('')}</div>`;
     if (st.phase === 'clue') return `<div class="card"><div class="qmeta">Ronde ${st.round} • Sebut petunjuk</div><h2>Urutan ngomong:</h2><ol class="steps">${st.order.map((id) => `<li>${esc(C.pl(id).av)} ${esc(C.pl(id).name)}</li>`).join('')}</ol>
-      <p class="muted peek">Kata (hover buat intip): Warga <b class="blur">${esc(C.H.mem.words?.w)}</b> • Undercover <b class="blur">${esc(C.H.mem.words?.u)}</b></p></div>` + bar(btn('vote', '🗳️ Mulai voting', 'primary xl'));
+      <p class="muted peek">Kata (hover buat intip): Warga <b class="blur">${esc(C.H.mem.words?.w)}</b> • Penyusup <b class="blur">${esc(C.H.mem.words?.u)}</b></p></div>` + bar(btn('vote', '🗳️ Mulai voting', 'primary xl'));
     if (st.phase === 'vote') return `<div class="card center"><div class="qmeta">Ronde ${st.round} • Voting</div>${timer(st.endsAt, VDUR(C))}${progress(C, alive)}${tally(C)}</div>` + bar(btn('count', '⏭️ Hitung suara'));
     if (st.phase === 'out') return outHtml(C) + bar(st.winner ? btn('finish', '🏁 Lihat hasil akhir', 'primary xl') : btn('nextRound', '▶️ Ronde berikutnya', 'primary xl'));
-    if (st.phase === 'white') return `<div class="card center"><h2>👻 Mr. White ketangkep!</h2><p>${esc(C.pl(st.white).name)} boleh nebak kata Warga.</p>
+    if (st.phase === 'white') return `<div class="card center"><h2>👻 Kosongan ketangkep!</h2><p>${esc(C.pl(st.white).name)} boleh nebak kata Warga.</p>
       ${C.inputs[st.white] ? `<div class="quote">Tebakan: "${esc(C.inputs[st.white])}"</div><p>Kata Warga: <b>${esc(C.H.mem.words.w)}</b></p>` : '<p class="muted">Nunggu tebakan...</p>'}</div>` +
-      bar(btn('whiteRight', '✅ Bener! Mr. White menang', 'gold'), btn('whiteWrong', '❌ Salah, lanjut'));
+      bar(btn('whiteRight', '✅ Bener! Kosongan menang', 'gold'), btn('whiteWrong', '❌ Salah, lanjut'));
     if (st.phase === 'end') return endHtml(C) + bar(btn('again', '🔁 Main lagi', 'primary'), btn('toMenu', '🏠 Menu'));
     return '';
   },
@@ -57,7 +57,7 @@ const g = {
     const sec = C.secret || {};
     const alive = (st.alive || []).includes(C.me.id);
     const wordCard = sec.white
-      ? `<div class="secret"><small>Kata lu</small><div class="word">👻 ???</div><small>Lu Mr. White! Ga tau katanya. Dengerin yang lain & pura-pura tau 😏</small></div>`
+      ? `<div class="secret"><small>Kata lu</small><div class="word">👻 ???</div><small>Lu Kosongan! Ga tau katanya. Dengerin yang lain & pura-pura tau 😏</small></div>`
       : sec.word ? `<details class="secret"><summary><small>Tap buat liat/tutup kata rahasia lu</small></summary><div class="word">${esc(sec.word)}</div></details>` : '';
     if (st.phase === 'clue') {
       const pos = st.order.indexOf(C.me.id);
@@ -71,7 +71,7 @@ const g = {
     if (st.phase === 'out') return outHtml(C);
     if (st.phase === 'white') {
       if (C.me.id === st.white) return C.mine ? `<div class="card center"><p>Tebakan lu: <b>${esc(C.mine)}</b></p><p class="muted">Deg-degan...</p></div>` : `<div class="card"><h2>👻 Ketauan! Tebak kata Warga</h2><input id="wguess" class="big-input" maxlength="30" autocomplete="off"><button class="btn gold xl" data-act="wguess">Tebak!</button></div>`;
-      return `<div class="card center"><div class="bigemoji">👻</div><h2>${esc(C.pl(st.white).name)} itu Mr. White!</h2><p>Dia lagi nebak kata Warga... kalau bener, dia menang!</p></div>`;
+      return `<div class="card center"><div class="bigemoji">👻</div><h2>${esc(C.pl(st.white).name)} itu Kosongan!</h2><p>Dia lagi nebak kata Warga... kalau bener, dia menang!</p></div>`;
     }
     if (st.phase === 'end') return endHtml(C);
     return wait();
@@ -114,7 +114,7 @@ async function deal(C) {
   C.H.mem = { roles, words, gains: {} };
   await C.H.secrets(secrets);
   let order = shuffle(ids);
-  if (roles[order[0]] === 'x' && order.length > 1) order = [...order.slice(1), order[0]]; // Mr. White never goes first
+  if (roles[order[0]] === 'x' && order.length > 1) order = [...order.slice(1), order[0]]; // Kosongan never goes first
   await C.H.setStage('undercover', { phase: 'clue', round: 1, alive: ids, order });
 }
 
@@ -166,8 +166,8 @@ async function finish(C, winner) {
 
 function endHtml(C) {
   const st = C.stage;
-  const title = st.winner === 'w' ? '🎉 Warga Menang!' : st.winner === 'x' ? '👻 Mr. White Menang!' : '😈 Penyusup Menang!';
-  return `<div class="card center"><h2>${title}</h2><p>Warga: <b>${esc(st.words.w)}</b> • Undercover: <b>${esc(st.words.u)}</b></p>
+  const title = st.winner === 'w' ? '🎉 Warga Menang!' : st.winner === 'x' ? '👻 Kosongan Menang!' : '😈 Penyusup Menang!';
+  return `<div class="card center"><h2>${title}</h2><p>Warga: <b>${esc(st.words.w)}</b> • Penyusup: <b>${esc(st.words.u)}</b></p>
     <div class="chips" style="justify-content:center">${Object.entries(st.roles).map(([id, r]) => chip(C.pl(id), ` ${ROLE[r].e}${(st.gains || {})[id] ? ` +${st.gains[id]}` : ''}`)).join('')}</div></div>`;
 }
 

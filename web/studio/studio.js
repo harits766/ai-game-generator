@@ -104,8 +104,8 @@ const roomHtml = () => `
   <div class="card center" id="room">
     <h2>Room ${esc(room.game)} siap</h2>
     <div class="code">${esc(room.code)}</div>
-    <p>${room.items} konten, maksimal ${room.max_players} pemain.</p>
-    ${room.by_ai ? '' : '<p class="muted">AI lagi penuh, jadi kontennya dari generator cadangan yang lebih sederhana. Kuota lu ga kepotong, boleh coba bikin lagi nanti.</p>'}
+    <p>${room.items ? `${room.items} konten, maksimal` : 'Maksimal'} ${room.max_players} pemain.</p>
+    ${!room.items ? '<p class="muted">Game ini ga butuh soal, jadi kuota lu ga kepotong.</p>' : room.by_ai ? '' : '<p class="muted">AI lagi penuh, jadi kontennya dari generator cadangan yang lebih sederhana. Kuota lu ga kepotong, boleh coba bikin lagi nanti.</p>'}
     <a class="btn primary xl" href="${esc(room.host_url)}" target="_blank" rel="noopener">Buka layar host</a>
     <div class="row"><button class="btn" data-act="copy">Salin link peserta</button></div>
   </div>`;
@@ -233,8 +233,8 @@ function pricingHtml() {
   return `<h2>Harga</h2>
   ${plans.payments && plans.test_mode ? '<p class="notice">Mode uji: pembayaran belum pakai uang beneran.</p>' : ''}
   <div class="plans">
-    <div class="card plan"><h3>Gratis</h3><div class="price">Rp0</div><ul><li>${free.rooms} room AI per bulan</li><li>Sampai ${free.players} pemain</li><li>Semua 5 game</li><li>Upload materi</li><li>${free.chats} pesan chat Game Master per hari</li></ul></div>
-    ${plans.products.map((p) => `<div class="card plan"><h3>${esc(p.name)}</h3><div class="price">${rupiah(p.price)}</div><ul><li>${p.limits.rooms} room AI</li><li>Sampai ${p.limits.players} pemain (tergantung game)</li><li>Semua 5 game</li><li>Upload materi</li><li>Bikin game custom</li><li>${p.limits.chats} pesan chat Game Master per hari</li></ul><p class="muted">${desc[p.id]}</p>${buy(p)}</div>`).join('')}
+    <div class="card plan"><h3>Gratis</h3><div class="price">Rp0</div><ul><li>${free.rooms} room AI per bulan</li><li>Sampai ${free.players} pemain</li><li>Semua 15 game</li><li>Upload materi</li><li>${free.chats} pesan chat Game Master per hari</li></ul></div>
+    ${plans.products.map((p) => `<div class="card plan"><h3>${esc(p.name)}</h3><div class="price">${rupiah(p.price)}</div><ul><li>${p.limits.rooms} room AI</li><li>Sampai ${p.limits.players} pemain (tergantung game)</li><li>Semua 15 game</li><li>Upload materi</li><li>Bikin game custom</li><li>${p.limits.chats} pesan chat Game Master per hari</li></ul><p class="muted">${desc[p.id]}</p>${buy(p)}</div>`).join('')}
   </div>`;
 }
 

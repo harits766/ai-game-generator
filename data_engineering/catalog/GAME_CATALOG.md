@@ -5,9 +5,9 @@
 | game_id | Nama | Kategori | Mekanik utama | Pemain (ideal) | Durasi | Setup | Pakai HP | Skor realtime | Kubu | Partisipasi |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `kuis_kilat` | Kuis Kilat | kompetisi_kubu | trivia | 2–60 (6–40) | 10 mnt | 1 mnt | ✅ | ✅ | ✅ | 1.00 |
-| `tabu_kilat` | Tabu Kilat | kompetisi_kubu | word | 4–40 (8–30) | 12 mnt | 1 mnt | ✅ | ✅ | ✅ | 0.85 |
+| `tabu_kilat` | Kata Terlarang | kompetisi_kubu | word | 4–40 (8–30) | 12 mnt | 1 mnt | ✅ | ✅ | ✅ | 0.85 |
 | `satu_frekuensi` | Satu Frekuensi | kompetisi_kubu | majority | 3–60 (6–40) | 10 mnt | 1 mnt | ✅ | ✅ | ✅ | 1.00 |
-| `undercover` | Undercover | aksi_heboh | social_deduction | 4–20 (6–14) | 15 mnt | 1 mnt | ✅ | ✅ | — | 0.95 |
+| `undercover` | Penyusup | aksi_heboh | social_deduction | 4–20 (6–14) | 15 mnt | 1 mnt | ✅ | ✅ | — | 0.95 |
 | `gelombang_pikiran` | Gelombang Pikiran | aksi_heboh | spectrum_guess | 4–30 (6–20) | 12 mnt | 1 mnt | ✅ | ✅ | ✅ | 0.90 |
 
 ## Detail per game
@@ -27,7 +27,7 @@ Cara main:
 2. Pilih jawaban secepat mungkin, poin turun tiap detik.
 3. Benar beruntun = bonus streak. Poin individu masuk ke skor kubu.
 
-### Tabu Kilat (`tabu_kilat`)
+### Kata Terlarang (`tabu_kilat`)
 
 Satu penjelas mendeskripsikan kata rahasia tanpa menyebut kata terlarang; kubu lawan memegang tombol BUZZ di HP.
 
@@ -58,7 +58,7 @@ Cara main:
 2. Host menggabungkan jawaban yang maksudnya sama.
 3. Kelompok jawaban terbanyak = mayoritas, semua anggotanya dapat poin.
 
-### Undercover (`undercover`)
+### Penyusup (`undercover`)
 
 Mayoritas mendapat kata yang sama, beberapa penyusup mendapat kata mirip, satu pemain tanpa kata. Cari penyusupnya lewat petunjuk dan voting.
 

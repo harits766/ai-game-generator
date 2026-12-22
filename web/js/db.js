@@ -77,7 +77,15 @@ function mockImpl(ns) {
   const subs = new Set();
   const parts = (p) => p.split('/').filter(Boolean);
   const at = (t, p) => parts(p).reduce((o, k) => (o == null ? undefined : o[k]), t);
+  // Same as Firebase: null, {} and [] are not stored.
+  const prune = (v) => {
+    if (v == null || typeof v !== 'object') return v;
+    const e = Object.entries(v).map(([k, x]) => [k, prune(x)]).filter(([, x]) => x != null);
+    if (!e.length) return null;
+    return Array.isArray(v) && e.length === v.length ? e.map(([, x]) => x) : Object.fromEntries(e);
+  };
   function put(t, p, v) {
+    v = prune(v);
     const ks = parts(p);
     if (!ks.length) return v ?? {};
     let o = t;
