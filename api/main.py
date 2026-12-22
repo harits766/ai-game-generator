@@ -5,6 +5,7 @@ Jalan lokal:  uvicorn api.main:app --reload --port 8080
 from __future__ import annotations
 
 import logging
+import threading
 import uuid
 from contextlib import asynccontextmanager
 
@@ -20,7 +21,7 @@ from core.catalog import BASE_GAMES, GAME_BY_ID, get_game
 from core.config import EVENT_TYPES, MAX_UPLOAD_MB
 from core.documents import DocumentError, from_text, parse_bytes
 from core.generator import generate_rounds
-from core.llm import provider_names
+from core.llm import chat_models, provider_names
 from core.rules import validate
 
 from . import billing, chat, entitlements, plans, qris, settings
@@ -31,9 +32,16 @@ log = logging.getLogger("arena")
 MAX_CUSTOM_GAMES = 20
 
 
+def _warm_up() -> None:
+    """Library AI lama dimuat. Dicicil waktu server bangun, biar pesan atau room pertama ga nunggu."""
+    if provider_names():
+        chat_models()
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     connect()
+    threading.Thread(target=_warm_up, daemon=True).start()
     yield
 
 

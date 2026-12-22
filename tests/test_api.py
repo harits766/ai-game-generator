@@ -445,6 +445,8 @@ def test_chat_works_without_ai(env, monkeypatch):
     fake_ai(monkeypatch)                          # AI dipanggil tapi gagal
     r = ask(env, "gathering kantor 12 orang 30 menit topik keamanan data").json()
     assert not r["by_ai"] and r["proposal"]["duration_min"] == 30 and r["proposal"]["topic"] == "keamanan data"
+    p = ask(env, "anak magang 9 orang, setengah jam. temanya budaya kerja").json()["proposal"]
+    assert (p["duration_min"], p["topic"]) == (30, "budaya kerja")
     other = ask(env, "kantor 12 orang", r["reply"], "yang lain dong").json()
     assert other["proposal"]["game_id"] != r["proposal"]["game_id"]
     assert ask(env, "halo").json()["proposal"] is None
