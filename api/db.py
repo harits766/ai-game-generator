@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, LargeBinary, String, create_engine, event
+from sqlalchemy import JSON, BigInteger, Float, ForeignKey, Integer, LargeBinary, String, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .settings import database_url
@@ -101,6 +101,50 @@ class CustomGame(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     spec: Mapped[dict] = mapped_column(JSON)
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
+class AiCall(Base):
+    """Satu baris per panggilan AI. Isi prompt dan jawabannya ga disimpan."""
+    __tablename__ = "ai_calls"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(20))                    # soal | chat | desain | keluhan
+    provider: Mapped[str] = mapped_column(String(10))
+    model: Mapped[str] = mapped_column(String(60))
+    ok: Mapped[bool] = mapped_column()
+    ms: Mapped[int] = mapped_column(Integer)
+    tokens_in: Mapped[int] = mapped_column(Integer, default=0)
+    tokens_out: Mapped[int] = mapped_column(Integer, default=0)
+    usd: Mapped[float] = mapped_column(Float, default=0.0)
+    error: Mapped[str] = mapped_column(String(160), default="")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now, index=True)
+
+
+class ContentCheck(Base):
+    """Nilai otomatis soal buatan AI: berapa yang diminta, berapa yang lolos aturan, berapa yang jawabannya ada di materi."""
+    __tablename__ = "content_checks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    game_id: Mapped[str] = mapped_column(String(40))
+    model: Mapped[str] = mapped_column(String(60))
+    asked: Mapped[int] = mapped_column(Integer)
+    kept: Mapped[int] = mapped_column(Integer)
+    grounded: Mapped[int | None] = mapped_column(Integer)               # None = ga ada materi, atau game tanpa jawaban
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now, index=True)
+
+
+class Feedback(Base):
+    """Penilaian peserta atau host. id = hash dari uid + room + game: bisa diganti orangnya, tapi uid-nya ga disimpan."""
+    __tablename__ = "feedback"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    room_code: Mapped[str] = mapped_column(String(10), index=True)
+    game_id: Mapped[str] = mapped_column(String(40))
+    role: Mapped[str] = mapped_column(String(10))                       # host | peserta
+    rating: Mapped[int] = mapped_column(Integer)
+    tags: Mapped[list] = mapped_column(JSON)                            # keluhan yang dipilih orangnya
+    auto_tags: Mapped[list] = mapped_column(JSON)                       # keluhan yang dibaca dari komentar
+    auto_by: Mapped[str] = mapped_column(String(60), default="")        # nama model, atau "aturan"
+    comment: Mapped[str] = mapped_column(String(300), default="")       # dikosongin setelah 180 hari
+    content_by: Mapped[str] = mapped_column(String(80), default="")     # model pembuat soalnya, atau "bawaan"
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now, index=True)
 
 
 Session = sessionmaker(expire_on_commit=False)

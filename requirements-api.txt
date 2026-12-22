@@ -6,7 +6,7 @@ SQLAlchemy==2.1.10
 psycopg[binary]==3.3.10
 PyJWT[crypto]==2.15.1
 pandas>=2.2
-numpy>=1.26
+numpy>=2.0
 scikit-learn==1.9.1
 scipy>=1.13
 joblib>=1.4

@@ -6,109 +6,109 @@
    "rank": 1,
    "id": "satu_frekuensi",
    "engine": "frekuensi",
-   "score": 0.655,
+   "score": 0.696,
    "views": 8156,
-   "change": -0.057,
+   "change": -0.075,
    "dir": "stabil"
   },
   {
    "rank": 2,
-   "id": "kuis_kilat",
-   "engine": "kuis",
-   "score": 0.552,
-   "views": 4643,
-   "change": -0.05,
-   "dir": "stabil"
-  },
-  {
-   "rank": 3,
-   "id": "gelombang_pikiran",
-   "engine": "gelombang",
-   "score": 0.517,
-   "views": 656,
-   "change": 0.547,
+   "id": "adu_receh",
+   "engine": "receh",
+   "score": 0.612,
+   "views": 1949,
+   "change": 0.209,
    "dir": "naik"
   },
   {
+   "rank": 3,
+   "id": "kuis_kilat",
+   "engine": "kuis",
+   "score": 0.602,
+   "views": 4643,
+   "change": -0.057,
+   "dir": "stabil"
+  },
+  {
    "rank": 4,
-   "id": "adu_receh",
-   "engine": "receh",
-   "score": 0.504,
-   "views": 1949,
-   "change": 0.127,
+   "id": "gelombang_pikiran",
+   "engine": "gelombang",
+   "score": 0.512,
+   "views": 656,
+   "change": 0.479,
    "dir": "naik"
   },
   {
    "rank": 5,
    "id": "undercover",
    "engine": "undercover",
-   "score": 0.434,
+   "score": 0.419,
    "views": 5775,
-   "change": -0.244,
+   "change": -0.316,
    "dir": "turun"
   },
   {
    "rank": 6,
    "id": "werewolf",
    "engine": "werewolf",
-   "score": 0.434,
+   "score": 0.418,
    "views": 5768,
-   "change": -0.244,
+   "change": -0.316,
    "dir": "turun"
   },
   {
    "rank": 7,
    "id": "bingo",
    "engine": "bingo",
-   "score": 0.332,
+   "score": 0.394,
    "views": 2439,
-   "change": -0.173,
+   "change": -0.175,
    "dir": "turun"
   },
   {
    "rank": 8,
    "id": "teka_teki_silang",
    "engine": "tts",
-   "score": 0.32,
+   "score": 0.359,
    "views": 1583,
-   "change": -0.084,
-   "dir": "stabil"
+   "change": -0.106,
+   "dir": "turun"
   },
   {
    "rank": 9,
    "id": "kibul",
    "engine": "kibul",
-   "score": 0.282,
+   "score": 0.314,
    "views": 601,
-   "change": 0.133,
+   "change": 0.11,
    "dir": "naik"
   },
   {
    "rank": 10,
    "id": "tebak_gambar",
    "engine": "gambar",
-   "score": 0.179,
+   "score": 0.244,
    "views": 775,
-   "change": -0.09,
+   "change": -0.084,
    "dir": "stabil"
   },
   {
    "rank": 11,
    "id": "tabu_kilat",
    "engine": "tabu",
-   "score": 0.161,
+   "score": 0.215,
    "views": 650,
-   "change": -0.069,
+   "change": -0.073,
    "dir": "stabil"
   },
   {
    "rank": 12,
    "id": "truth_or_dare",
    "engine": "tod",
-   "score": 0.157,
+   "score": 0.178,
    "views": 616,
-   "change": -0.059,
-   "dir": "stabil"
+   "change": -0.101,
+   "dir": "turun"
   }
  ],
  "picks": [

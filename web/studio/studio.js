@@ -1,6 +1,7 @@
 // Studio host: login, pilih game, bikin room AI, beli paket. Semua aturan paket & harga ada di server (api/);
 // halaman ini cuma nampilin dan ngirim permintaan.
 import { FIREBASE_CONFIG, API_URL, LOGIN_PROVIDERS, SUPPORT_WA } from '../js/config.js';
+import { loadMonitor, monitorHtml } from './pantau.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = (id) => document.getElementById(id);
@@ -18,7 +19,7 @@ const PROVIDERS = {
 let A, auth;                 // modul Firebase Auth + instance-nya
 let plans, options, me = null, games = [], room = null;
 let payId = '';              // pesanan QRIS yang lagi dibuka
-let admin = null;            // { orders, proofs } waktu halaman admin (#admin) kebuka
+let admin = null;            // { orders, proofs, monitor } waktu halaman admin (#admin) kebuka
 const form = { players: 12, duration_min: 20, event_type: 'kantor', topic: '', text: '', game_id: '' };
 let file = null;
 let chat = [], draft = '', thinking = false;   // obrolan Game Master, cuma ada di halaman ini
@@ -196,6 +197,7 @@ function adminHtml() {
   const btn = (act, id, text, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}" data-arg="${esc(id)}">${text}</button>`;
   const product = (o) => plans.products.find((p) => p.id === o.product)?.name || o.product;
   return `<h1>Admin</h1>
+  <p><a href="#pantau" data-act="toMonitor">Langsung ke Pantau model</a></p>
   <div class="card"><h2>Perlu dicek (${wait.length})</h2>
     <p class="muted">Cocokin nominalnya sama uang masuk di aplikasi merchant lu. Jangan cuma percaya screenshot.</p>
     ${wait.map((o) => `<div class="check">
@@ -211,17 +213,18 @@ function adminHtml() {
     <button class="btn primary xl">Simpan QRIS</button>
     ${plans.qris_version ? `<div class="row">${btn('removeQris', '', 'Copot QRIS dan tutup pembayaran')}</div>` : ''}
   </form>
-  ${rest.length ? `<div class="card"><h2>Pesanan lain</h2><table class="orders">${rest.map((o) => `<tr><td>${esc(o.name || 'Akun dihapus')}<br><small>${esc(o.email)}</small><br><small>${esc(product(o))}, ${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}<br>${o.status === 'paid' ? btn('refund', o.id, 'Refund') : o.status === 'refunded' ? '' : btn('approve', o.id, 'Aktifkan')}</td></tr>`).join('')}</table></div>` : ''}`;
+  ${rest.length ? `<div class="card"><h2>Pesanan lain</h2><table class="orders">${rest.map((o) => `<tr><td>${esc(o.name || 'Akun dihapus')}<br><small>${esc(o.email)}</small><br><small>${esc(product(o))}, ${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}<br>${o.status === 'paid' ? btn('refund', o.id, 'Refund') : o.status === 'refunded' ? '' : btn('approve', o.id, 'Aktifkan')}</td></tr>`).join('')}</table></div>` : ''}
+  ${monitorHtml(admin.monitor)}`;
 }
 
 async function loadAdmin() {
   Object.values(admin?.proofs || {}).forEach((u) => URL.revokeObjectURL(u));
-  const { orders } = await api('/admin/orders');
+  const [{ orders }, monitor] = await Promise.all([api('/admin/orders'), loadMonitor(api)]);
   const proofs = {};
   await Promise.all(orders.filter((o) => o.status === 'review').map(async (o) => {
     try { proofs[o.id] = URL.createObjectURL(await api(`/admin/orders/${o.id}/proof`, { blob: true })); } catch (e) { console.error(e); }
   }));
-  admin = { orders, proofs };
+  admin = { orders, proofs, monitor };
 }
 const syncView = async () => { if (me?.admin && location.hash === '#admin') await loadAdmin(); else admin = null; };
 
@@ -366,6 +369,7 @@ const acts = {
   closePay() { payId = ''; },
   async copyAmount(n) { await navigator.clipboard.writeText(n); notice('Nominal disalin.'); },
   reloadAdmin: loadAdmin,
+  toMonitor: () => toView('pantau'),
   async approve(id) {
     const o = admin.orders.find((x) => x.id === id);
     if (!confirm(`Uang ${rupiah(o.amount)} dari ${o.name} udah masuk di aplikasi merchant lu?`)) return;
@@ -421,6 +425,7 @@ async function run(fn, btn) {
 
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
+  if (b?.tagName === 'A') e.preventDefault();
   if (b) run(() => acts[b.dataset.act](b.dataset.arg), b);
 });
 document.addEventListener('submit', (e) => {

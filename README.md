@@ -124,7 +124,7 @@ aturan kunci, validasi data DE).
 | **Chain Konten** | potongan materi (retrieval TF-IDF, maks 4) -> skema Pydantic per jenis game -> validasi -> cache TTL 30 menit |
 | **Chain Desainer** | ide bebas -> `GameSpec` (game dasar + 4-7 aturan + peran) -> aturan kunci -> slot custom |
 | **Guardrail** | tolak permintaan di luar game (mis. bikin kode), abaikan instruksi di dalam dokumen, salam/"tes" ga bikin room, maks 6 panggilan LLM & 8 tool call per pesan, `create_room` maks 1x, semua link/angka wajib dari hasil tool |
-| **API key** | Gemini 2.5 Flash -> Flash-Lite -> OpenAI gpt-4o-mini (batas harian) -> offline. Maks 20 pesan AI/jam/sesi. Key cuma di server Streamlit, ga pernah ke browser |
+| **API key** | Gemini 2.5 Flash -> Flash-Lite -> OpenAI gpt-6-luna (batas harian) -> offline. Maks 20 pesan AI/jam/sesi. Key cuma di server Streamlit, ga pernah ke browser |
 
 ## Menjalankan lokal
 

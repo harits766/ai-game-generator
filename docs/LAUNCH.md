@@ -40,6 +40,10 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 - `FIREBASE_PROJECT_ID`: `ai-game-arena-capstone`
 - `FIREBASE_DB_URL`: sama dengan `databaseURL` di `web/js/config.js`
 - `GEMINI_MODEL`: `gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL`: `gemini-3.8-flash`
+- `OPENAI_API_KEY`: opsional, cadangan kalau Gemini penuh, dan yang baca komentar pemain. Pasang setelah versi yang ada
+  batas biayanya kepasang (`/api/admin/monitor` udah ada).
+- `OPENAI_MONTHLY_USD`: batas biaya OpenAI per bulan, default `1`. `OPENAI_DAILY_CALLS`: default `150`.
+  Dua-duanya dihitung dari tabel `ai_calls`, jadi ga balik ke nol waktu server restart.
 - `PORT`: `8080`
 
 Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"ok":true}`.
@@ -79,6 +83,18 @@ Sebelum terima uang beneran:
   dan merge PR itu bikin web ke-deploy ulang di Netlify.
 - Batas pemain dicek di browser peserta waktu join. Host yang jago ngoprek masih bisa nembus; kuota room dan game
   custom dicek di server.
+
+## Pantau model
+Studio > **Admin** > **Pantau model**. Drift data dan model dihitung GitHub Actions tiap Senin (`scripts/monitor.py`),
+penilaian pemain dan pemakaian AI dibaca langsung dari database (`api/monitor.py`). Kalau laporannya lebih dari 10 hari,
+halamannya ngasih tau, biasanya karena job mingguannya gagal atau PR-nya belum di-merge.
+
+Ga pakai Grafana atau Prometheus: datanya berubah mingguan, sedangkan Prometheus narik tiap beberapa detik. Itu juga bakal
+bikin server Railway ga pernah tidur dan jatah gratisnya cepat abis.
+
+- Penilaian baru ngubah sesuatu setelah cukup: 8 penilaian dari 2 room buat instruksi soal, 20 per jendela buat prediksi keluhan.
+- Komentar pemain cuma dibaca OpenAI atau aturan kata (`core/complaints.py`), ga pernah dikirim ke Gemini gratis.
+- Job mingguan yang dijalanin dari branch selain main ga bikin PR, hasilnya di-commit ke branch itu.
 
 ## Tes
 ```bash

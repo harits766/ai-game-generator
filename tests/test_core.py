@@ -391,7 +391,7 @@ def test_rate_limit_cooldown_switches_model(monkeypatch):
     assert [n for _, n in llm.model_names()] == ["gemini-2.5-flash-lite"]
     monkeypatch.setenv("OPENAI_API_KEY", "y")
     llm.mark_rate_limited("429", "gemini-2.5-flash-lite")
-    assert [n for _, n in llm.model_names()] == ["gpt-4o-mini"]
+    assert [n for _, n in llm.model_names()] == ["gpt-6-luna"]
 
 
 def test_session_rate_limit_falls_back_offline(monkeypatch):
@@ -413,7 +413,7 @@ def test_openai_daily_budget(monkeypatch, tmp_path):
     monkeypatch.setenv("GEMINI_API_KEY", "")
     monkeypatch.setenv("OPENAI_API_KEY", "y")
     monkeypatch.setenv("OPENAI_DAILY_CALLS", "3")
-    assert [n for _, n in llm.model_names()] == ["gpt-4o-mini"]
+    assert [n for _, n in llm.model_names()] == ["gpt-6-luna"]
     for _ in range(3):
         llm.record_openai_call()
     assert not llm.openai_budget_ok() and llm.model_names() == []

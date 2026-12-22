@@ -9,17 +9,17 @@ export const TREND = {
   },
   {
    "rank": 2,
+   "engine": "receh",
+   "dir": "naik"
+  },
+  {
+   "rank": 3,
    "engine": "kuis",
    "dir": "stabil"
   },
   {
-   "rank": 3,
-   "engine": "gelombang",
-   "dir": "naik"
-  },
-  {
    "rank": 4,
-   "engine": "receh",
+   "engine": "gelombang",
    "dir": "naik"
   },
   {
@@ -40,7 +40,7 @@ export const TREND = {
   {
    "rank": 8,
    "engine": "tts",
-   "dir": "stabil"
+   "dir": "turun"
   },
   {
    "rank": 9,
@@ -60,7 +60,7 @@ export const TREND = {
   {
    "rank": 12,
    "engine": "tod",
-   "dir": "stabil"
+   "dir": "turun"
   }
  ],
  "picks": [

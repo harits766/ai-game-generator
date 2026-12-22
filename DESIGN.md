@@ -15,6 +15,7 @@ Dipakai buat semua halaman di `web/`. Disaring pakai aturan [Anti-Slop](https://
 | Radius 12px dan 6px, tanpa pil | Panel 12, tombol dan input 6. |
 | Tanpa bayangan dan gradasi | Bayangan cuma buat overlay dan toast karena cuma itu yang ngambang. Gradasi cuma di Gelombang Pikiran, karena di situ gradasi itu skalanya. |
 | Menu berbentuk tangga lagu | Urutannya dari data tren, jadi nomor yang ditonjolin dan tiga teratas paling besar. |
+| Biru buat grafik, abu-abu buat pembanding | Satu warna data (`--data` di `charts.css`) biar ga ketuker sama kubu atau tombol. Kotak krem di diagram berarti AI. Status drift ditulis pakai kata, bukan warna doang. |
 | Harga satu baris per paket | Yang beda cuma kuota, lebih gampang dibandingin dari atas ke bawah. |
 
 **Motif:** huruf dan angka di kartu papan skor (`codeTiles`, skor kubu). Huruf di kartu krem, angka di kartu teal, biar 0 ga ketuker O.

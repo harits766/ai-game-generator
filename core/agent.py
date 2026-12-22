@@ -195,7 +195,7 @@ def design_game(idea: str, use_llm: bool = True, avoid: set[str] | None = None) 
             f"Rancang game BARU dari ide berikut: {idea or 'bebas, yang seru dan beda'}\n"
             f"Nama dan konsepnya harus beda dari game yang sudah ada: {', '.join(sorted(avoid))[:800]}\n"
             "Game dasar (engine) yang tersedia, pilih SATU: " + "; ".join(f"{k} = {v}" for k, v in BASE_GAMES.items()),
-            temperature=0.9)
+            temperature=0.9, purpose="desain")
         if spec is not None and not brands.find(spec.name, spec.desc, *spec.rules):
             return spec.model_dump(), prov
     return offline_idea(idea, avoid), "bank ide offline"

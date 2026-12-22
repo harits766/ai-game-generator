@@ -41,6 +41,8 @@ input[type=file]::file-selector-button { font: inherit; font-weight: 700; color:
 .proposal .muted, .proposal a { color: #44605d; }
 .proposal .btn { background: var(--acc); color: var(--acc-ink); }
 
+.comments { padding-left: 18px; } .comments li { margin: 10px 0; overflow-wrap: anywhere; }
+
 .doc { max-width: 720px !important; }
 .doc h2 { margin-top: 32px; }
 .doc li { margin: 8px 0; line-height: 1.5; }

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d2a2c">
+  <title>Cara kerja Sigmagenk Arena</title>
+  <meta name="description" content="Alur data, model, AI, dan server di balik Sigmagenk Arena, lengkap sama angka evaluasinya.">
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/charts.css">
+  <link rel="stylesheet" href="../studio/studio.css">
+  <link rel="stylesheet" href="jeroan.css">
+</head>
+<body>
+  <main id="app" class="guts">
+    <header class="shead"><a class="brand" href="../">Sigmagenk Arena</a><a class="btn sm" href="../studio/">Buka studio</a></header>
+    <h1>Dari data mentah sampai game di HP lu</h1>
+    <p class="lead">Halaman ini ngebuka jeroannya: data diambil dari mana, model dilatih gimana, AI kepakai di bagian mana, dan penilaian pemain balik lagi ke mana.</p>
+    <nav class="toc" aria-label="Isi halaman"><a href="#sistem">Sistem</a><a href="#room">Satu room</a><a href="#data">Data</a><a href="#model">Model</a><a href="#drift">Drift</a><a href="#feedback">Penilaian</a></nav>
+
+    <section id="sistem">
+      <h2>Siapa nyambung ke siapa</h2>
+      <p>Game yang lagi jalan ga lewat server kami. HP dan layar host ngobrol langsung lewat Firebase, jadi server cuma kerja waktu bikin room, nerima penilaian, dan ngurus pembayaran.</p>
+      <div class="flow" data-flow="sistem"></div>
+      <p class="muted">HP peserta login anonim. Aturan di Firebase yang mastiin orang cuma bisa nulis jawabannya sendiri, dan kata rahasia cuma kebaca pemiliknya.</p>
+    </section>
+
+    <section id="room">
+      <h2>Satu room dibikin gimana</h2>
+      <p>AI cuma dipakai di langkah yang butuh ngerti bahasa. Milih urutan, ngitung kuota, dan ngecek aturan pakai kode biasa, biar cepat, murah, dan hasilnya selalu sama.</p>
+      <ol class="path">
+        <li><b>Host cerita acaranya</b><span class="by">AI</span><p>Satu pesan chat = satu panggilan. AI cuma boleh milih dari 15 game yang ada. Kalau dia ngarang game, diganti rekomendasi teratas.</p></li>
+        <li><b>Game diurutin</b><span class="by off">Kode</span><p>Tren mingguan, kecocokan jumlah orang dan jenis acara, terus digeser dikit sama penilaian pemain.</p></li>
+        <li><b>Materi dipotong dan dicari</b><span class="by off">Kode</span><p>PDF atau teks dipotong per 700 karakter. TF-IDF nyari 4 potongan yang paling nyambung sama topiknya, jadi AI ga dikirimin seluruh dokumen.</p></li>
+        <li><b>Soal dibikin</b><span class="by">AI</span><p>LangChain maksa jawabannya ngikut skema Pydantic per jenis game. Urutannya Gemini, Gemini cadangan, terus OpenAI. Maksimal 2 putaran per room.</p></li>
+        <li><b>Soal dicek satu-satu</b><span class="by off">Kode</span><p>Opsi dobel, kunci di luar pilihan, atau petunjuk yang nyebut jawabannya langsung dibuang. Yang kurang ditambal generator tanpa AI.</p></li>
+        <li><b>Jawaban dicocokin ke materi</b><span class="by off">Kode</span><p>Dicatat berapa soal yang kata jawabannya beneran ada di materi. Ini nilai kualitas buat tiap model.</p></li>
+        <li><b>Room ditulis ke Firebase</b><span class="by off">Kode</span><p>Isi room dan token host masuk barengan. Dari sini game jalan di browser.</p></li>
+      </ol>
+    </section>
+
+    <section id="data">
+      <h2>Data diambil dan dibersihin</h2>
+      <p>Tiap Senin jam 8 pagi, GitHub Actions narik kunjungan harian Wikipedia ke artikel game yang sejenis. Data ini bebas dipakai komersial.</p>
+      <div class="flow" data-flow="data"></div>
+      <div id="eda"><p class="muted">Memuat angka...</p></div>
+    </section>
+
+    <section id="model"><h2>Model dilatih dan diuji</h2><div id="modelbox"></div></section>
+    <section id="drift"><h2>Kalau datanya berubah</h2><div id="driftbox"></div></section>
+
+    <section id="feedback">
+      <h2>Penilaian pemain balik ke mesinnya</h2>
+      <p>Habis satu game, peserta dan host bisa ngasih nilai 1 sampai 5 dan milih keluhannya. Server ngecek dulu ke Firebase kalau orangnya beneran ada di room itu.</p>
+      <div class="flow" data-flow="feedback"></div>
+      <ul>
+        <li><b>Keluhan ngubah pembuat soal.</b> Kalau minimal 8 penilaian dari 2 room dan seperempatnya ngeluhin hal yang sama, AI dapet instruksi perbaikan yang udah kami tulis. Komentar pemain sendiri ga pernah masuk ke instruksi itu.</li>
+        <li><b>Nilai ngegeser urutan.</b> Paling banyak 0,1 poin, dan nilai dari sedikit orang ditarik ke rata-rata.</li>
+        <li><b>Keluhan diprediksi naik atau ngga.</b> Model Beta-Binomial ngitung peluang keluhan 28 hari ini beneran lebih tinggi dari 12 minggu sebelumnya. Di bawah 20 penilaian per jendela, dia ga nebak.</li>
+        <li><b>Selera dicocokin sama tren.</b> Kalau game yang lagi dicari orang malah dinilai jelek, itu tanda model trennya udah ga nyambung sama pemain kami.</li>
+      </ul>
+      <p class="muted">Hasil penilaian, biaya AI, dan kualitas soal cuma kebuka di halaman admin.</p>
+    </section>
+    <footer class="footlinks"><a href="../studio/">Studio</a><a href="../syarat.html">Syarat, privasi & refund</a></footer>
+  </main>
+  <script type="module" src="jeroan.js"></script>
+</body>
+</html>

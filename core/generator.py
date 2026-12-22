@@ -137,17 +137,20 @@ def clear_cache() -> None:
         _cache.clear()
 
 
-def _key(doc: Document, game: dict, n: int, topic: str) -> str:
+def _key(doc: Document, game: dict, n: int, topic: str, hints: tuple[str, ...] = ()) -> str:
     raw = json.dumps([doc.doc_hash, game["id"], engine_of(game)["content"], n, topic.lower().strip(),
-                      game.get("style", "")])
+                      game.get("style", ""), *hints])
     return hashlib.sha256(raw.encode()).hexdigest()[:20]
 
 
 def generate_rounds(doc: Document, game: dict, n: int, topic: str = "",
-                    use_llm: bool = True) -> tuple[list[dict], dict]:
-    """Return (items, meta). meta: source (cache/generated), provider (llm/offline), llm_calls."""
+                    use_llm: bool = True, hints: tuple[str, ...] = ()) -> tuple[list[dict], dict]:
+    """Return (items, meta). meta: source (cache/generated), provider (llm/offline), llm_calls.
+
+    hints = instruksi tetap dari core/complaints.py kalau game ini sering dikeluhin. Bukan teks dari pemain.
+    """
     kind = engine_of(game)["content"]
-    key = _key(doc, game, n, topic)
+    key = _key(doc, game, n, topic, hints)
     with _cache_lock:
         if key in _cache:
             _stats["hit"] += 1
@@ -162,7 +165,7 @@ def generate_rounds(doc: Document, game: dict, n: int, topic: str = "",
             need = n - len(items)
             if need <= 0:
                 break
-            data, prov = structured(_schema_list(kind), SYSTEM, _prompt(game, kind, need, topic, context))
+            data, prov = structured(_schema_list(kind), SYSTEM, _prompt(game, kind, need, topic, context, hints))
             meta["llm_calls"] += 1
             if data is None:
                 meta["errors"].append(prov)
@@ -170,6 +173,8 @@ def generate_rounds(doc: Document, game: dict, n: int, topic: str = "",
             meta["provider"] = prov
             items += [c for c in (_clean_item(kind, it.model_dump()) for it in data.items) if c]
             items = _dedupe(items)
+    if meta["provider"] != "offline":
+        meta["check"] = {"asked": n, "kept": min(n, len(items)), "grounded": grounded(doc, kind, items[:n])}
     if len(items) < n:
         items += offline_items(doc, kind, n - len(items), seed=key, avoid=items)
         meta["provider"] = "offline" if meta["llm_calls"] == 0 or meta["provider"] == "offline" \
@@ -180,11 +185,22 @@ def generate_rounds(doc: Document, game: dict, n: int, topic: str = "",
     return items, {**meta, "source": "generated", "cache_key": key}
 
 
-def _prompt(game: dict, kind: str, n: int, topic: str, context: str) -> str:
+def grounded(doc: Document, kind: str, items: list[dict]) -> int | None:
+    """Berapa item yang jawabannya beneran ada di materi. None kalau ga bisa dinilai (ga ada materi / ga ada jawaban)."""
+    answer = {"quiz": lambda it: it["o"][it["a"]], "kibul": lambda it: it["a"]}.get(kind) \
+        or (lambda it: it["w"] if kind in ("tabu", "bingo", "tts") else None)
+    if doc.doc_type == "topic" or not items or answer(items[0]) is None:
+        return None
+    text = set(re.findall(r"\w+", doc.text.lower()))
+    return sum(all(w in text for w in re.findall(r"\w+", answer(it).lower())) for it in items)
+
+
+def _prompt(game: dict, kind: str, n: int, topic: str, context: str, hints: tuple[str, ...] = ()) -> str:
     rules = "\n".join(f"- {r}" for r in game.get("rules", []))
     rules_block = f"ATURAN GAME CUSTOM:\n{rules}\n" if rules else ""
     style = game.get("style") or game.get("desc", "")
-    return (f"GAME: {game['name']}\nGAYA: {style}\n{rules_block}JENIS KONTEN: {INSTRUCT[kind]}\n"
+    notes = "".join(f"PERBAIKI DARI ACARA SEBELUMNYA: {h}\n" for h in hints)
+    return (f"GAME: {game['name']}\nGAYA: {style}\n{rules_block}JENIS KONTEN: {INSTRUCT[kind]}\n{notes}"
             f"TOPIK: {topic or '-'}\nMATERI:\n{context}\n\nBuat tepat {n} item.")
 
 

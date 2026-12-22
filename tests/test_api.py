@@ -9,8 +9,8 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from api import auth, billing, chat, db, entitlements, main, settings
-from core import agent, library
+from api import auth, billing, chat, db, entitlements, feedback, main, settings
+from core import agent, library, llm
 from core.catalog import MENU_GAMES, get_game
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -54,12 +54,13 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "LIBRARY_STATE", tmp_path / "state.json")
     monkeypatch.setattr(library, "RUNTIME_REQUESTS", tmp_path / "req.csv")
     library._cache.clear()
+    feedback._cache.clear()
     monkeypatch.setattr(auth._jwks, "get_signing_key_from_jwt", lambda t: type("K", (), {"key": KEY.public_key()}))
     monkeypatch.setattr(settings, "MIDTRANS_SERVER_KEY", "server-key")
     mt = FakeMidtrans()
     monkeypatch.setattr(billing, "_call", mt.call)
     # pura-pura AI jalan, biar kuota kepotong
-    monkeypatch.setattr(main, "generate_rounds", lambda doc, game, n, topic, use_llm: ([{"q": "x"}] * n, {"provider": "gemini"}))
+    monkeypatch.setattr(main, "generate_rounds", lambda doc, game, n, topic, use_llm, hints=(): ([{"q": "x"}] * n, {"provider": "gemini"}))
     with TestClient(main.app) as c:
         c.mt = mt
         c.post("/api/me/consent", headers=h())
@@ -417,7 +418,7 @@ def ask(c, *texts, uid="host1", **form):
 def fake_ai(monkeypatch, **turn):
     calls = []
     monkeypatch.setattr(chat, "provider_names", lambda: ["gemini"])
-    monkeypatch.setattr(chat, "structured", lambda schema, system, prompt, temperature: (
+    monkeypatch.setattr(chat, "structured", lambda schema, system, prompt, **kw: (
         calls.append(prompt), (chat.Turn(**turn) if turn else None, "gemini"))[1])
     return calls
 
