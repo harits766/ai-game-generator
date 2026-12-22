@@ -365,6 +365,8 @@ def extract_params(text: str) -> dict:
     m = re.search(r"(\d)\s*jam", t)
     if m:
         p["duration_min"] = int(m.group(1)) * 60
+    elif "setengah jam" in t:
+        p["duration_min"] = 30
     if "online" in t or "daring" in t or "zoom" in t or "meet" in t:
         p["mode"] = "online"
     elif "hybrid" in t:
@@ -392,7 +394,7 @@ def extract_params(text: str) -> dict:
     for c, prov in city.items():
         if c in t and "location" not in p:
             p["location"] = prov
-    m = re.search(r"(?:topik|tema|tentang|materi)\s*[:\-]?\s*([^,.;\n]+)", t)
+    m = re.search(r"(?:topik|tema|tentang|materi)(?:nya)?\s*[:\-]?\s*([^,.;\n]+)", t)
     if m:
         p["topic"] = m.group(1).strip()[:60]
     return p

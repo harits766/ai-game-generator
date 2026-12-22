@@ -5,6 +5,7 @@ aturan sederhana di _offline() yang jawab. Isi chat ga disimpan di server.
 """
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Literal
 
@@ -20,6 +21,8 @@ from core.llm import provider_names, structured
 
 from . import entitlements, settings
 from .db import ChatUse, CustomGame, Session, User
+
+log = logging.getLogger("arena")
 
 
 class Message(BaseModel):
@@ -120,7 +123,9 @@ def answer(user_id: str, body: ChatIn) -> dict:
 
     turn = None
     if ai_ok and provider_names():
-        turn, _ = structured(Turn, SYSTEM, _prompt(body, games), temperature=0.4)
+        turn, info = structured(Turn, SYSTEM, _prompt(body, games), temperature=0.4)
+        if turn is None:
+            log.warning("chat dijawab tanpa AI: %s", info)
     by_ai = turn is not None
     turn = turn or _offline(body, games)
 
