@@ -1,0 +1,12 @@
+# Situs Netlify kedua, namanya ai-game-arena-capstone. Isinya cuma nerusin link lama ke alamat baru.
+# Base directory situs itu = alamat-lama.
+[build]
+  publish = "kosong"
+  command = ""
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+[[redirects]]
+  from = "/*"
+  to = "https://sigmagenk.netlify.app/:splat"
+  status = 301
+  force = true

@@ -36,7 +36,8 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 - `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Kalau belum ada, tombol beli jadi "segera dibuka".
 - `MIDTRANS_PRODUCTION`: `0`
 - `ADMIN_EMAILS`: akun Google yang boleh buka halaman admin, pisah pakai koma
-- `WEB_URL`: `https://ai-game-arena-capstone.netlify.app`
+- `WEB_URL`: `https://sigmagenk.netlify.app`
+- `ALLOWED_ORIGINS` (opsional, bawaannya sama dengan `WEB_URL`): dipisah koma kalau ada lebih dari satu alamat
 - `FIREBASE_PROJECT_ID`: `ai-game-arena-capstone`
 - `FIREBASE_DB_URL`: sama dengan `databaseURL` di `web/js/config.js`
 - `GEMINI_MODEL`: `gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL`: `gemini-3.8-flash`
@@ -49,7 +50,7 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"ok":true}`.
 
 ## 4. Nyalain studio
-Isi `API_URL` dan `SUPPORT_WA` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
+Isi `API_URL` dan `SUPPORT_WA` di `web/js/config.js`, push. Kalau domain web ganti: tambah domainnya di Firebase (Authorized domains) dan `ALLOWED_ORIGINS` dulu, baru ganti nama di Netlify dan `WEB_URL` di Railway. Alamat lama diterusin lewat situs Netlify kedua dari folder `alamat-lama/`.
 
 ## 5. QRIS manual
 Login di studio pakai akun yang ada di `ADMIN_EMAILS`, klik **Admin**, terus upload gambar QRIS merchant. Begitu
