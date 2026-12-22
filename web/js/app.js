@@ -1,6 +1,6 @@
 import { db } from './db.js';
 import { sfx, vibe, confetti, floatEmoji, toast, unlockAudio, toggleMute, isMuted, splash } from './fx.js';
-import { esc, arr, rid, pick, renderKeep, startTimerLoop, chip, teamName, shuffle, setTeamNames, setPausedAt } from './ui.js';
+import { esc, arr, rid, pick, renderKeep, startTimerLoop, chip, teamName, shuffle, setTeamNames, setPausedAt, codeTiles } from './ui.js';
 import { GAMES } from './games/index.js';
 import { AVATARS, GM_LINES } from './data.js';
 import { useContent, useCustom } from './content.js';
@@ -43,7 +43,7 @@ function ctx() {
     isHost: S.isHost, H, send, now: db.now, room, once, sendTo, db, redraw: () => { S.lastPsig = ''; renderMain(); },
     byTeam: (t) => active.filter((p) => p.team === t),
     // Never null, so screens can't crash on a missing/left player; chip() hides the 'none' placeholder.
-    pl: (id) => (id && players[id] ? { id, ...players[id] } : { id: id || null, name: id ? '?' : 'Host', av: id ? '❔' : '💻', none: !id }),
+    pl: (id) => (id && players[id] ? { id, ...players[id] } : { id: id || null, name: id ? '?' : 'Host', av: id ? '?' : '', none: !id }),
   };
 }
 
@@ -107,7 +107,7 @@ async function boot() {
   try {
     await db.init(MOCK, NS);
   } catch (e) {
-    $app.innerHTML = `<div class="card center"><h2>⚠️ Belum nyambung ke database</h2><p>${esc(e.message)}</p><p class="muted">Buka pakai <b>?mock=1</b> buat coba lokal.</p></div>`;
+    $app.innerHTML = `<div class="card center"><h2>Belum nyambung ke database</h2><p>${esc(e.message)}</p><p class="muted">Buka pakai <b>?mock=1</b> buat coba lokal.</p></div>`;
     return;
   }
   startTimerLoop(() => true);
@@ -152,20 +152,20 @@ function renderJoin(code = '', err = '') {
   const av = last.av || pick(AVATARS);
   $app.innerHTML = `
   <div class="landing">
-    <div class="logo"><span>SIGMAGENK</span><b>ARENA</b></div>
-    <p class="tag">Game party dari AI • realtime di HP</p>
+    <h1 class="logo">Sigmagenk Arena</h1>
+    <p class="lead">Main bareng dari HP masing-masing. Minta kode room ke host.</p>
     <div class="card">
-      <label>Kode Room</label>
-      <input id="jcode" maxlength="5" autocomplete="off" placeholder="mis. KOPI4" value="${esc(code)}" class="big-input caps">
-      <label>Nama Panggilan</label>
+      <label for="jcode">Kode room</label>
+      <input id="jcode" maxlength="5" autocomplete="off" placeholder="mis. KOPI4" value="${esc(code)}" class="big-input caps codein">
+      <label for="jname">Nama panggilan</label>
       <input id="jname" maxlength="14" autocomplete="off" placeholder="Nama lu" value="${esc(last.name || '')}" class="big-input">
-      <label>Pilih Avatar</label>
-      <div class="avgrid" id="avgrid">${AVATARS.map((a) => `<button class="avbtn ${a === av ? 'sel' : ''}" data-act="pickav" data-arg="${a}">${a}</button>`).join('')}</div>
+      <label id="avlabel">Avatar</label>
+      <div class="avgrid" id="avgrid" role="group" aria-labelledby="avlabel">${AVATARS.map((a) => `<button class="avbtn ${a === av ? 'sel' : ''}" data-act="pickav" data-arg="${a}" aria-pressed="${a === av}">${a}</button>`).join('')}</div>
       ${err ? `<p class="err">${esc(err)}</p>` : ''}
-      <button class="btn primary xl" data-act="join">Gas Masuk 🚀</button>
+      <button class="btn primary xl" data-act="join">Masuk room</button>
     </div>
-    <a class="hostlink" href="?host=1${MOCK ? '&mock=1' : ''}">💻 Jadi Host (laptop)</a>
-    ${API_URL ? '<p class="center"><small><a href="studio/#harga">Harga</a> • <a href="syarat.html">Syarat & privasi</a></small></p>' : ''}
+    <a class="hostlink" href="?host=1${MOCK ? '&mock=1' : ''}">Mau jadi host? Buka di laptop</a>
+    ${API_URL ? '<p class="footlinks"><a href="studio/#harga">Harga</a><a href="syarat.html">Syarat & privasi</a></p>' : ''}
   </div>`;
   S.pickAv = av;
 }
@@ -179,17 +179,15 @@ function teamFor(players) {
 function renderHostCreate() {
   $app.innerHTML = `
   <div class="landing">
-    <div class="logo"><span>SIGMAGENK</span><b>ARENA</b></div>
-    <p class="tag">Mode Host • buka ini di laptop</p>
+    <h1 class="logo">Sigmagenk Arena</h1>
+    <p class="lead">Halaman host, paling enak dibuka di laptop. Peserta gabung dari HP pakai kode room.</p>
     <div class="card">
-      <p>Host pegang kendali game. Peserta join dari HP pakai kode room.</p>
-      ${STUDIO_URL ? `<a class="btn gold xl" href="${esc(STUDIO_URL)}" target="_blank" rel="noopener">🤖 Bikin game pakai AI (studio)</a>
-      <p class="muted">Cerita acaranya + upload materi, AI milihin game & bikin soalnya, terus kasih link host.</p>` : ''}
-      <button class="btn primary xl" data-act="createRoom">✨ Room cepat (soal bawaan)</button>
+      ${STUDIO_URL ? `<a class="btn primary xl" href="${esc(STUDIO_URL)}" target="_blank" rel="noopener">Bikin game dari materi acara</a>
+      <p class="muted">Di studio lu upload materi atau tulis topiknya, AI yang bikin soal. Hasilnya link host yang langsung bisa dibuka.</p>` : ''}
+      <button class="btn ${STUDIO_URL ? '' : 'primary'} xl" data-act="createRoom">Bikin room pakai soal bawaan</button>
       <hr>
-      <label>Atau lanjutkan room lama</label>
-      <input id="oldcode" class="big-input caps" maxlength="5" placeholder="KODE">
-      <button class="btn" data-act="reclaim">Lanjutkan</button>
+      <label for="oldcode">Atau lanjutin room lama</label>
+      <div class="grow"><input id="oldcode" class="big-input caps" maxlength="5" placeholder="Kode room"><button class="btn" data-act="reclaim">Lanjutin</button></div>
     </div>
   </div>`;
 }
@@ -338,7 +336,7 @@ function renderShell() {
   <header class="top" id="top"></header>
   <div class="say" id="say"></div>
   <main class="${S.isHost ? 'hostmain' : 'pmain'}" id="main"></main>
-  ${S.isHost ? '' : `<nav class="reacts">${['😂', '🔥', '👏', '🤲', '😱', '💀'].map((e) => `<button data-act="react" data-arg="${e}">${e}</button>`).join('')}</nav>`}
+  ${S.isHost ? '' : `<nav class="reacts" aria-label="Kirim reaksi">${['😂', '🔥', '👏', '🤲', '😱', '💀'].map((e) => `<button data-act="react" data-arg="${e}">${e}</button>`).join('')}</nav>`}
   <div id="overlay"></div>`;
   renderTop();
 }
@@ -347,28 +345,28 @@ function renderTop() {
   const el = document.getElementById('top');
   if (!el) return;
   const t = S.teams || {};
-  const scores = `<div class="tscore"><span class="tA">🟢 ${t.A || 0}</span><span class="tB">🟡 ${t.B || 0}</span></div>`;
+  const scores = `<div class="tscore">${['A', 'B'].map((k) => `<span class="t${k}"><small>${esc(teamName(k))}</small> ${t[k] || 0}</span>`).join('')}</div>`;
   if (S.isHost) {
     const n = Object.keys(S.players).length;
     el.innerHTML = `
-      <div class="roomcode" data-act="showJoin">ROOM <b>${S.code}</b></div>
+      <button class="roomcode" data-act="showJoin" title="Tampilin QR">Room ${codeTiles(S.code)}</button>
       ${scores}
       <div class="tbtns">
-        ${S.meta.pause ? '<button class="btn sm primary" data-act="resume">▶️ Lanjut</button>' : '<button class="btn sm" data-act="pause">⏸️</button>'}
-        ${S.stage && S.stage.endsAt && !S.meta.pause ? '<button class="btn sm" data-act="plus15">+15s</button>' : ''}
-        <button class="btn sm" data-act="timers">⏱️</button>
-        <button class="btn sm" data-act="drawer">👥 ${n}</button>
-        <button class="btn sm" data-act="board">🏆</button>
-        <button class="btn sm" data-act="menu">🏠</button>
-        <button class="btn sm" data-act="mute">${isMuted() ? '🔇' : '🔊'}</button>
-        <span id="conn" class="conn ${S.connected ? 'on' : 'off'}"></span>
+        ${S.meta.pause ? '<button class="btn sm primary" data-act="resume">Lanjut</button>' : '<button class="btn sm" data-act="pause">Jeda</button>'}
+        ${S.stage && S.stage.endsAt && !S.meta.pause ? '<button class="btn sm" data-act="plus15">+15 detik</button>' : ''}
+        <button class="btn sm" data-act="timers">Timer</button>
+        <button class="btn sm" data-act="drawer">Pemain ${n}</button>
+        <button class="btn sm" data-act="board">Klasemen</button>
+        <button class="btn sm" data-act="menu">Menu</button>
+        <button class="btn sm" data-act="mute">${isMuted() ? 'Suara mati' : 'Suara nyala'}</button>
+        <span id="conn" class="conn ${S.connected ? 'on' : 'off'}">Koneksi putus</span>
       </div>`;
   } else {
     const me = S.players[S.me.id] || S.me;
     el.innerHTML = `
-      <div class="meinfo t${me.team || ''}"><span class="av">${esc(me.av)}</span><div><b>${esc(me.name)}</b><small>${teamName(me.team)} • ${me.pts || 0} poin</small></div></div>
+      <div class="meinfo t${me.team || ''}"><span class="av">${esc(me.av)}</span><div><b>${esc(me.name)}</b><small>${me.pts || 0} poin<span class="tn">, ${esc(teamName(me.team))}</span></small></div></div>
       ${scores}
-      <div class="tbtns"><button class="btn sm" data-act="mute">${isMuted() ? '🔇' : '🔊'}</button><span id="conn" class="conn ${S.connected ? 'on' : 'off'}"></span></div>`;
+      <div class="tbtns"><button class="btn sm mute" data-act="mute" aria-pressed="${isMuted()}" title="${isMuted() ? 'Nyalain suara' : 'Matiin suara'}">Suara</button><span id="conn" class="conn ${S.connected ? 'on' : 'off'}">Koneksi putus</span></div>`;
   }
 }
 
@@ -376,7 +374,7 @@ let sayTimer = 0;
 function showSay() {
   const el = document.getElementById('say');
   if (!el || !S.meta.say) return;
-  el.innerHTML = `<div class="bubble"><span class="gm">🤖</span><p>${esc(S.meta.say.text)}</p></div>`;
+  el.innerHTML = `<div class="bubble"><b class="gm">Game Master</b><p>${esc(S.meta.say.text)}</p></div>`;
   el.classList.add('show');
   clearTimeout(sayTimer);
   sayTimer = setTimeout(() => el.classList.remove('show'), 9000);
@@ -395,7 +393,7 @@ function doRender() {
   try {
     if (S.isHost) {
       const tbtn = g.timers && ['intro', 'pick', 'setup'].includes(C.stage.phase) && !(g.id === 'gso' && C.stage.phase === 'pick')
-        ? `<div class="row center"><button class="btn sm" data-act="timers">⏱️ Atur timer ${esc(g.name)} sebelum mulai</button></div>` : '';
+        ? `<div class="row center"><button class="btn sm" data-act="timers">Atur timer ${esc(g.name)} sebelum mulai</button></div>` : '';
       calm(el, C);
       renderKeep(el, `<div class="game g-${g.id}">${g.host(C)}${tbtn}</div>`);
       g.hostMount && g.hostMount(el, C);
@@ -454,9 +452,9 @@ function renderOverlay() {
   if (!el) return;
   const C = ctx();
   if (S.meta.pause) {
-    el.innerHTML = `<div class="ov pauseov"><div class="ovbox center"><div class="bigemoji">⏸️</div><h2>Jeda dulu</h2>
+    el.innerHTML = `<div class="ov pauseov"><div class="ovbox center"><h2>Jeda dulu</h2>
       <p class="muted">${S.isHost ? 'Timer semua game berhenti. Klik lanjut kalau udah siap.' : 'Host lagi nge-pause. Tunggu bentar ya.'}</p>
-      ${S.isHost ? '<button class="btn primary xl" data-act="resume">▶️ Lanjut</button>' : ''}</div></div>`;
+      ${S.isHost ? '<button class="btn primary xl" data-act="resume">Lanjut</button>' : ''}</div></div>`;
     return;
   }
   if (!S.overlay) { el.innerHTML = ''; el.dataset.seen = ''; return; }
@@ -465,37 +463,37 @@ function renderOverlay() {
   let body = '';
   if (S.overlay === 'join') {
     const url = location.origin + location.pathname + `?r=${S.code}${MOCK ? '&mock=1' : ''}`;
-    body = `<h2>Join di HP</h2><div id="qr" class="qr"></div><div class="bigcode">${S.code}</div><p class="muted">${esc(url)}</p>`;
+    body = `<h2>Scan buat gabung</h2><div id="qr" class="qr"></div><div class="bigcode">${codeTiles(S.code)}</div><p class="muted">${esc(url)}</p>`;
     setTimeout(() => { const q = document.getElementById('qr'); if (q && window.QRCode && !q.firstChild) new window.QRCode(q, { text: url, width: 220, height: 220 }); }, 0);
   } else if (S.overlay === 'board') {
-    body = `<h2>🏆 Klasemen</h2>${boardHtml(C)}`;
+    body = `<h2>Klasemen</h2>${boardHtml(C)}`;
   } else if (S.overlay === 'drawer') {
     const on = C.plist.filter((p) => p.on !== false).length;
-    body = `<h2>👥 Pemain (${C.plist.length})</h2>
-      <p class="muted">${on} lagi buka app. Yang HP-nya mati tetep dihitung main sampai lu keluarin (✕).</p>
-      <div class="row"><button class="btn" data-act="split">🔀 Acak Kubu</button><button class="btn danger" data-act="finishRoom">🏁 Selesaikan room (hapus semua peserta & skor)</button></div>
+    body = `<h2>Pemain (${C.plist.length})</h2>
+      <p class="muted">${on} lagi buka app. Yang HP-nya mati tetep dihitung main sampai lu keluarin.</p>
+      <div class="row"><button class="btn" data-act="split">Acak kubu</button><button class="btn danger" data-act="finishRoom">Selesaikan room (hapus semua peserta & skor)</button></div>
       <div class="plist">${C.plist.map((p) => `
-        <div class="prow ${p.on === false ? 'off' : ''}">${chip(p)}<small>${p.on === false ? '📴 ' : ''}${p.pts || 0} poin</small>
-          <button class="btn sm" data-act="swapTeam" data-arg="${p.id}">⇄ Kubu</button>
-          <button class="btn sm danger" data-act="kick" data-arg="${p.id}">✕</button></div>`).join('')}</div>`;
+        <div class="prow ${p.on === false ? 'off' : ''}">${chip(p)}<small>${p.on === false ? 'offline, ' : ''}${p.pts || 0} poin</small>
+          <button class="btn sm" data-act="swapTeam" data-arg="${p.id}">Tukar kubu</button>
+          <button class="btn sm danger" data-act="kick" data-arg="${p.id}">Keluarin</button></div>`).join('')}</div>`;
   } else if (S.overlay === 'timers' || S.overlay === 'timers_all') {
     const cur = S.overlay === 'timers' ? GAMES[C.stage.g] : null;
     const list = cur && cur.timers ? [cur] : Object.values(GAMES).filter((g) => g.timers);
     const tm = S.meta.timers || {};
-    body = `<h2>⏱️ Atur Timer</h2><p class="muted">Dalam detik. Berlaku buat ronde/pertanyaan berikutnya. Kosongin = default.</p>
-      ${list.map((g) => `<div class="tset"><h3>${g.emoji} ${esc(g.name)}</h3>${g.timers.map((t) => `
+    body = `<h2>Atur timer</h2><p class="muted">Dalam detik. Berlaku buat ronde/pertanyaan berikutnya. Kosongin = default.</p>
+      ${list.map((g) => `<div class="tset"><h3>${esc(g.name)}</h3>${g.timers.map((t) => `
         <label class="trow"><span>${esc(t.label)}</span><input type="number" min="3" max="1800" step="5" id="tm_${g.id}_${t.k}" data-timer="${g.id}/${t.k}" placeholder="${t.def}" value="${(tm[g.id] || {})[t.k] || ''}"><small>dtk</small></label>`).join('')}</div>`).join('')}
       ${cur && cur.timers ? '<button class="btn sm" data-act="allTimers">Lihat timer semua game</button>' : ''}`;
   }
-  renderKeep(el, `<div class="ov" data-act="closeOv"><div class="ovbox" data-stop>${body}<button class="btn" data-act="closeOv">Tutup</button></div></div>`);
+  renderKeep(el, `<div class="ov" data-act="closeOv"><div class="ovbox" role="dialog" aria-modal="true" data-stop>${body}<button class="btn" data-act="closeOv">Tutup</button></div></div>`);
 }
 
 export function boardHtml(C, limit = 50) {
   const ranked = [...C.plist].sort((a, b) => (b.pts || 0) - (a.pts || 0)).slice(0, limit);
   const t = C.teams;
-  const lead = (t.A || 0) === (t.B || 0) ? 'Seri!' : (t.A || 0) > (t.B || 0) ? `🟢 ${esc(teamName('A'))} unggul` : `🟡 ${esc(teamName('B'))} unggul`;
+  const lead = (t.A || 0) === (t.B || 0) ? 'Seri!' : (t.A || 0) > (t.B || 0) ? `${esc(teamName('A'))} unggul` : `${esc(teamName('B'))} unggul`;
   return `<div class="teamboard"><div class="tA"><small>${esc(teamName('A'))}</small><b>${t.A || 0}</b></div><div class="vs">${lead}</div><div class="tB"><small>${esc(teamName('B'))}</small><b>${t.B || 0}</b></div></div>
-  <ol class="board">${ranked.map((p, i) => `<li class="${i < 3 ? 'top' + (i + 1) : ''}" style="--i:${i}"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${chip(p)}<b>${p.pts || 0}</b></li>`).join('')}</ol>`;
+  <ol class="board">${ranked.map((p, i) => `<li class="${i < 3 ? 'top' + (i + 1) : ''}" style="--i:${i}"><span class="rank">${i + 1}</span>${chip(p)}<b>${p.pts || 0}</b></li>`).join('')}</ol>`;
 }
 
 // ---------------- click handling ----------------
@@ -509,7 +507,7 @@ async function onClick(e) {
   if (t.disabled) return;
   sfx.tap();
   const global = {
-    pickav: () => { S.pickAv = arg; document.querySelectorAll('.avbtn').forEach((b) => b.classList.toggle('sel', b.dataset.arg === arg)); },
+    pickav: () => { S.pickAv = arg; document.querySelectorAll('.avbtn').forEach((b) => { b.classList.toggle('sel', b.dataset.arg === arg); b.setAttribute('aria-pressed', b.dataset.arg === arg); }); },
     join: joinRoom,
     createRoom,
     reclaim: () => { const c = document.getElementById('oldcode').value.trim().toUpperCase(); const tok = LS.get('sg_host_' + c); if (!tok) return toast('Room itu bukan dibikin dari laptop ini', 'bad'); enterHost(c, tok); },
@@ -529,7 +527,7 @@ async function onClick(e) {
     split: async () => { await H.splitTeams(); toast('Kubu diacak!'); renderOverlay(); },
     finishRoom: async () => {
       if (!confirm('Selesaikan room? Semua peserta, jawaban, dan skor bakal dihapus. Ga bisa dibalikin.')) return;
-      await H.finishRoom(); S.overlay = null; toast('Room bersih, siap dipakai lagi 🧹'); renderTop(); renderMain();
+      await H.finishRoom(); S.overlay = null; toast('Room bersih, siap dipakai lagi'); renderTop(); renderMain();
     },
     pause: () => db.set(room('meta/pause'), { at: db.now() }),
     resume: resume,
@@ -563,13 +561,15 @@ async function resume() {
   await db.set(room('meta/pause'), null);
 }
 
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.overlay) { S.overlay = null; renderOverlay(); } });
+
 // Timer settings inputs save on change.
 document.addEventListener('change', (e) => {
   const i = e.target.closest && e.target.closest('[data-timer]');
   if (!i || !S.isHost) return;
   const v = Math.round(+i.value);
   db.set(room('meta/timers/' + i.dataset.timer), v >= 3 ? Math.min(v, 1800) : null);
-  toast('Timer disimpan ⏱️');
+  toast('Timer disimpan');
 });
 
 export { ctx, room, sfx, vibe, confetti, toast, splash };

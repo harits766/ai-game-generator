@@ -1,42 +1,54 @@
 .studio { max-width: 860px !important; padding-bottom: 40px !important; }
-.studio a { color: var(--em); }
-.shead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; }
-.brand { color: var(--gold) !important; text-decoration: none; font-weight: 800; letter-spacing: .08em; }
-.brand b { color: var(--tx); }
-#account { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.shead { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0 24px; }
+.brand { font: 700 1.5rem/1 var(--display); text-decoration: none; white-space: nowrap; padding: 10px 0; }
+#account { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.notice { background: var(--card2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
-.notice.bad { border-color: var(--red); }
-.studio h1 { font-size: 1.9rem; }
+.notice { background: var(--tx); color: var(--ink); border-radius: var(--r-s); padding: 12px 14px; font-weight: 700; }
+.notice.bad { background: var(--bad-bg); color: var(--tx); }
+.studio h1 { font-size: clamp(2.5rem, 9vw, 4.25rem); line-height: .95; margin-bottom: 12px; }
+.studio .card { padding: 24px; margin: 16px 0; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
-.choices { display: grid; gap: 8px; }
-.choice { display: flex; gap: 12px; align-items: center; text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--tx); margin: 0; padding: 12px 14px; background: var(--bg2); border: 2px solid var(--line); border-radius: 14px; cursor: pointer; }
-.choice:has(input:checked) { border-color: var(--em); background: #4c2a99; }
-.choice input, .consent input { width: auto; flex: none; }
+.studio .choice { gap: 12px; font-size: var(--t-m); margin: 0; background: var(--bg2); }
+.choice:has(input:checked) { border-color: var(--tx); background: var(--card2); }
+.choice input, .consent input { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--acc); }
 .choice > span { flex: 1; }
-.choice small { display: block; font-weight: 500; }
-.consent { display: flex; gap: 10px; align-items: flex-start; text-transform: none; letter-spacing: 0; font-size: .95rem; color: var(--tx); }
-.plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.plan { display: flex; flex-direction: column; margin: 0; }
-.plan ul { padding-left: 18px; line-height: 1.7; flex: 1; }
-.price { font-size: 1.7rem; font-weight: 800; }
-.code { font-size: 2.6rem; font-weight: 800; letter-spacing: .15em; color: var(--gold); }
+.choice small { display: block; font-weight: 500; margin-top: 2px; }
+.consent { display: flex; gap: 12px; align-items: flex-start; font-weight: 500; font-size: var(--t-m); }
+input[type=file] { padding: 9px 12px; }
+input[type=file]::file-selector-button { font: inherit; font-weight: 700; color: var(--tx); background: var(--card2); border: 0; border-radius: 4px; padding: 6px 12px; margin-right: 12px; cursor: pointer; }
+
+/* Harga: satu baris per paket, jadi bedanya gampang dibandingin dari atas ke bawah. */
+#harga { margin-top: 48px; }
+.plan { display: grid; grid-template-columns: 1fr 1.3fr 200px; gap: 8px 24px; padding: 24px 0; border-top: 1px solid var(--line); }
+.plan h3 { font-size: var(--t-xl); }
+.plan ul { padding-left: 18px; margin: 0; line-height: 1.7; }
+.pbuy { text-align: right; }
+.price { font: 700 var(--t-2xl)/1 var(--display); font-variant-numeric: tabular-nums; }
+.code { font-size: clamp(3rem, 14vw, 4.5rem); margin: 8px 0; }
 .orders { width: 100%; border-collapse: collapse; }
-.orders td { padding: 8px 4px; border-top: 1px solid var(--line); }
+.orders td { padding: 10px 4px; border-top: 1px solid var(--line); vertical-align: top; }
 .orders td:last-child { text-align: right; }
-.studio :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.doc { max-width: 720px !important; }
-.doc h2 { margin-top: 26px; }
-.doc a { color: var(--em); }
-.studio .card { animation: none; }
 .row > .btn.del { flex: none; }
-.studio a.btn { text-decoration: none; color: var(--tx); }
-.studio a.btn.primary { color: #fff; }
-.qris { display: block; width: min(420px, 100%); margin: 12px auto; background: #fff; border-radius: 14px; }
+.qris { display: block; width: min(420px, 100%); margin: 12px auto; background: #fff; border-radius: var(--r-s); }
 .check { display: grid; grid-template-columns: 1fr minmax(120px, 220px); gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
-.check img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }
-.msgs { display: grid; gap: 10px; margin: 12px 0; }
-.msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; justify-self: start; }
-.msg.user { background: #4c2a99; justify-self: end; }
-.proposal { padding: 12px 14px; border: 2px solid var(--gold); border-radius: 14px; overflow-wrap: anywhere; }
-.proposal p { margin: 6px 0 10px; }
+.check img { width: 100%; max-height: 320px; object-fit: contain; border-radius: var(--r-s); }
+.msgs { display: grid; gap: 10px; margin: 16px 0; }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: var(--r); background: var(--bg2); white-space: pre-wrap; overflow-wrap: anywhere; justify-self: start; }
+.msg.user { background: var(--card2); justify-self: end; }
+.proposal { padding: 16px; background: var(--tx); color: var(--ink); border-radius: var(--r); overflow-wrap: anywhere; }
+.proposal b { font: 700 var(--t-xl)/1.1 var(--display); }
+.proposal p { margin: 6px 0 12px; }
+.proposal .muted, .proposal a { color: #44605d; }
+.proposal .btn { background: var(--acc); color: var(--acc-ink); }
+
+.doc { max-width: 720px !important; }
+.doc h2 { margin-top: 32px; }
+.doc li { margin: 8px 0; line-height: 1.5; }
+
+@media (max-width: 640px) {
+  .studio .card { padding: 16px; }
+  #account span { display: none; }
+  .plan { grid-template-columns: 1fr; }
+  .pbuy { text-align: left; }
+  .check { grid-template-columns: 1fr; }
+}

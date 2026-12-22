@@ -7,28 +7,28 @@ const NN = (C) => rounds(C, 'frekuensi', 5);
 const DUR = (C) => dur(C, 'frekuensi', 'q', 25);
 
 const g = {
-  id: 'frekuensi', name: 'Satu Frekuensi', emoji: '🧠', group: 'battle',
+  id: 'frekuensi', name: 'Satu Frekuensi', group: 'battle',
   timers: [{ k: 'q', label: 'Waktu jawab', def: 25 }],
-  blurb: 'Jawab sama kayak kebanyakan orang. Beda sendiri = zonk!',
-  steps: ['Pertanyaan muncul, semua ngetik 1 jawaban singkat.', 'Jawaban yang paling banyak sama = MAYORITAS, semua anggotanya dapet poin.', 'Jangan sok unik. Di game ini yang menang yang paling "umum" 😆'],
-  say: 'Satu Frekuensi! Coba tebak isi kepala temen-temen lu. Jangan nyeleneh sendiri ya 🧠',
+  blurb: 'Jawab sama kayak kebanyakan orang. Yang beda sendiri zonk.',
+  steps: ['Pertanyaan muncul, semua ngetik 1 jawaban singkat.', 'Jawaban yang paling banyak samanya jadi mayoritas, semua yang nulis itu dapet poin.', 'Jangan sok unik. Di game ini justru yang paling umum yang menang'],
+  say: 'Satu Frekuensi! Coba tebak isi kepala temen-temen lu. Jangan nyeleneh sendiri ya',
   async start(C) {
     C.H.mem = { qs: fresh('herd', HERD, NN(C)), gains: {} };
     await C.H.setStage('frekuensi', { phase: 'intro' });
   },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('next', '▶️ Pertanyaan 1', 'primary xl'));
-    if (st.phase === 'q') return `<div class="card center"><div class="qmeta">Ronde ${st.i + 1}/${NN(C)}</div><h2 class="qtext">${esc(st.q)}</h2>${timer(st.endsAt, DUR(C))}${progress(C)}${whoAnswered(C)}</div>` + bar(btn('toGroup', '⏭️ Tutup jawaban'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('next', 'Mulai pertanyaan 1', 'primary xl'));
+    if (st.phase === 'q') return `<div class="card center"><div class="qmeta">Ronde ${st.i + 1}/${NN(C)}</div><h2 class="qtext">${esc(st.q)}</h2>${timer(st.endsAt, DUR(C))}${progress(C)}${whoAnswered(C)}</div>` + bar(btn('toGroup', 'Tutup jawaban'));
     if (st.phase === 'group') {
       const gs = C.H.mem.groups || [];
       return `<div class="card"><div class="qmeta">Ronde ${st.i + 1}/${NN(C)}</div><h2>${esc(st.q)}</h2>
         <p class="muted">Centang jawaban yang maksudnya sama (misal "nasgor" & "nasi goreng"), terus gabungin.</p>
         <div class="choices">${gs.map((gr, i) => `<label class="choice"><input type="checkbox" id="mg${i}" style="width:auto"> <b>${esc(gr.label)}</b> <small>(${gr.ids.length})</small> <span class="muted">${gr.ids.map((id) => C.pl(id).av).join('')}</span></label>`).join('')}</div></div>` +
-        bar(btn('merge', '🔗 Gabungin yang dicentang'), btn('reveal', '🎉 Umumin hasil', 'primary xl'));
+        bar(btn('merge', 'Gabungin yang dicentang'), btn('reveal', 'Umumin hasil', 'primary xl'));
     }
-    if (st.phase === 'reveal') return revealHtml(C) + bar(st.i + 1 < NN(C) ? btn('next', `▶️ Pertanyaan ${st.i + 2}`, 'primary xl') : btn('finish', '🏁 Juara', 'primary xl'));
-    if (st.phase === 'end') return endCard(C, 'Paling Sefrekuensi', st.gains) + bar(btn('toMenu', '🏠 Menu', 'primary'));
+    if (st.phase === 'reveal') return revealHtml(C) + bar(st.i + 1 < NN(C) ? btn('next', `Lanjut pertanyaan ${st.i + 2}`, 'primary xl') : btn('finish', 'Lihat juara', 'primary xl'));
+    if (st.phase === 'end') return endCard(C, 'Paling Sefrekuensi', st.gains) + bar(btn('toMenu', 'Menu', 'primary'));
     return '';
   },
   hostActs: {
@@ -55,14 +55,14 @@ const g = {
     const st = C.stage;
     if (st.phase === 'intro') return intro(g);
     if (st.phase === 'q') {
-      if (C.mine) return `<div class="card center locked"><div class="bigemoji">🔒</div><p>Jawaban lu: <b>${esc(C.mine.t)}</b></p><small class="muted">Nunggu yang lain...</small></div>`;
+      if (C.mine) return `<div class="card center locked"><p>Jawaban lu: <b>${esc(C.mine.t)}</b></p><small class="muted">Nunggu yang lain...</small></div>`;
       return `<div class="card"><div class="qmeta">Ronde ${st.i + 1}/${NN(C)}</div><h2>${esc(st.q)}</h2>${timer(st.endsAt, DUR(C), false)}
         <input id="hans" maxlength="30" placeholder="Jawaban lu..." autocomplete="off" class="big-input"><button class="btn primary xl" data-act="send">Kirim</button></div>`;
     }
-    if (st.phase === 'group') return wait('Host lagi ngelompokin jawaban...', 'Siap-siap ketauan siapa yang beda sendiri 😆');
+    if (st.phase === 'group') return wait('Host lagi ngelompokin jawaban...', 'Siap-siap ketauan siapa yang beda sendiri');
     if (st.phase === 'reveal') {
       const gain = (st.gains || {})[C.me.id];
-      return `<div class="card center result ${gain ? 'good' : 'bad'}"><div class="bigemoji">${gain ? '🧠' : '🤡'}</div><h2>${gain ? `Sefrekuensi! +${gain}` : 'Beda frekuensi...'}</h2></div>` + revealHtml(C);
+      return `<div class="card center result ${gain ? 'good' : 'bad'}"><h2>${gain ? `Sefrekuensi! +${gain}` : 'Beda frekuensi...'}</h2></div>` + revealHtml(C);
     }
     if (st.phase === 'end') return endCard(C, 'Paling Sefrekuensi', st.gains);
     return wait();
@@ -84,9 +84,9 @@ function revealHtml(C) {
   const gs = st.groups || [];
   const max = gs.length ? gs[0].ids.length : 1;
   return `<div class="card"><h2>${esc(st.q)}</h2><div class="bars">${gs.map((gr, i) => `
-    <div class="vbar ${st.win && st.win.includes(i) ? 'win' : ''}" style="--w:${(gr.ids.length / max) * 100}%"><span>${st.win && st.win.includes(i) ? '👑 ' : ''}${esc(gr.label)}</span>
+    <div class="vbar ${st.win && st.win.includes(i) ? 'win' : ''}" style="--w:${(gr.ids.length / max) * 100}%"><span>${st.win && st.win.includes(i) ? 'Mayoritas: ' : ''}${esc(gr.label)}</span>
     <span>${gr.ids.map((id) => C.pl(id).av).join('')}</span><b>${gr.ids.length}</b></div>`).join('')}</div>
-    ${gs.some((x) => x.ids.length === 1) && gs.length > 1 ? `<p class="muted center">🦄 Si paling beda: ${gs.filter((x) => x.ids.length === 1).map((x) => esc(C.pl(x.ids[0]).name)).join(', ')}</p>` : ''}</div>`;
+    ${gs.some((x) => x.ids.length === 1) && gs.length > 1 ? `<p class="muted center">Si paling beda: ${gs.filter((x) => x.ids.length === 1).map((x) => esc(C.pl(x.ids[0]).name)).join(', ')}</p>` : ''}</div>`;
 }
 
 function toGroup(C) {

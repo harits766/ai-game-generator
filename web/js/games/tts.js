@@ -9,18 +9,18 @@ const pts = (len) => (len >= 8 ? 8 : 5);
 let sel = 0; // selected clue on this phone
 
 const g = {
-  id: 'tts', name: 'Teka-Teki Silang', emoji: '✏️', group: 'battle',
+  id: 'tts', name: 'Teka-Teki Silang', group: 'battle',
   timers: [{ k: 'total', label: 'Waktu total', def: 300 }],
   blurb: 'Satu TTS dikeroyok bareng. Siapa cepet, kotaknya jadi milik kubunya.',
   steps: ['Semua orang liat TTS yang sama di HP.', 'Pilih petunjuk mana aja, ketik jawabannya.', 'Yang pertama bener dapet 5 poin (kata panjang 8 poin), dan kotaknya berubah jadi warna kubu lu.', 'Huruf yang udah kebuka ngebantu kata lain. Mentok? Host bisa bocorin huruf.'],
-  say: 'Teka-Teki Silang! Bagi tugas sama kubu lu biar cepet ✏️',
+  say: 'Teka-Teki Silang! Bagi tugas sama kubu lu biar cepet',
   min: 2,
   async start(C) { await C.H.setStage('tts', { phase: 'intro' }); },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('begin', '▶️ Mulai', 'primary xl'));
-    if (st.phase === 'end') return endCard(C, 'Juara TTS', st.gains) + `<div class="card">${grid(C)}${clues(C)}</div>` + bar(btn('toMenu', '🏠 Menu', 'primary'));
-    return `<div class="card">${count(st)}${timer(st.endsAt, DUR(C))}<div class="tcols">${grid(C)}${clues(C)}</div></div>` + bar(btn('hint', '💡 Bocorin 1 huruf'), btn('finish', '🏁 Selesai'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('begin', 'Mulai', 'primary xl'));
+    if (st.phase === 'end') return endCard(C, 'Juara TTS', st.gains) + `<div class="card">${grid(C)}${clues(C)}</div>` + bar(btn('toMenu', 'Menu', 'primary'));
+    return `<div class="card">${count(st)}${timer(st.endsAt, DUR(C))}<div class="tcols">${grid(C)}${clues(C)}</div></div>` + bar(btn('hint', 'Bocorin 1 huruf'), btn('finish', 'Selesai'));
   },
   hostActs: {
     begin: (C) => begin(C),
@@ -101,7 +101,7 @@ function refresh(el, C) {
   set('#tcur', current(C));
   set('#tclues', clues(C, sel));
   const fb = (C.stage.fb || {})[C.me.id];
-  set('#tfb', fb ? '❌ ' + esc(fb.split('|')[1]) + ' belum pas' : '');
+  set('#tfb', fb ? esc(fb.split('|')[1]) + ' belum pas' : '');
 }
 // Letters everyone may see: solved words + letters the host gave away.
 function letters(C) {
@@ -127,7 +127,7 @@ function clues(C, cur = -1) {
     const done = (st.done || {})['w' + i];
     return `<button class="tclue ${done ? 'done' : ''} ${i === cur ? 'cur' : ''}" data-act="pick" data-arg="${i}" ${done ? 'disabled' : ''}><b>${w.no}</b><span>${esc(w.clue)} <small>(${w.len})</small>${done ? `<br><small>${esc(done.w)} ${done.by ? 'oleh ' + chip(C.pl(done.by)) : ''}</small>` : ''}</span></button>`;
   }).join('');
-  return `<div class="tclues"><h3>➡️ Mendatar</h3>${one('A')}<h3>⬇️ Menurun</h3>${one('D')}</div>`;
+  return `<div class="tclues"><h3>Mendatar</h3>${one('A')}<h3>Menurun</h3>${one('D')}</div>`;
 }
 
 // ---------- crossword builder ----------

@@ -7,34 +7,35 @@ const week = (d) => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day:
 
 const tile = (g, id, extra = '', trend = null) => `
   <button class="tile ${extra}" data-act="pick" data-arg="${id}">
-    ${trend ? `<span class="rankno">#${trend.rank}</span>` : ''}<span class="te">${g.emoji}</span><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small>
-    <span class="tags">${g.min ? `<em class="tag">min ${g.min} org</em>` : ''}${trend && trend.dir === 'naik' ? '<em class="tag naik">📈 lagi naik</em>' : ''}</span>
+    ${trend ? `<span class="rankno">${trend.rank}</span>` : ''}
+    <span class="tinfo"><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small></span>
+    <span class="tags">${[g.min && `min ${g.min} orang`, trend && trend.dir === 'naik' && 'lagi naik'].filter(Boolean).join(', ')}</span>
   </button>`;
 
 export function makeMenu(GAMES) {
   return {
-    id: 'menu', name: 'Menu', emoji: '🏠',
+    id: 'menu', name: 'Menu',
     host(C) {
       const n = C.active.length;
       const ai = C.meta.ai;
       const pickId = ai && GAMES[ai.game] ? ai.game : null;
       return `
       <div class="menuhead">
-        <div class="row"><button class="btn" data-act="showJoin">📱 QR Join</button><button class="btn" data-act="split">🔀 Acak Kubu</button><button class="btn" data-act="showBoard">📣 Klasemen ke semua HP</button></div>
+        <div class="row"><button class="btn" data-act="showJoin">Tampilin QR</button><button class="btn" data-act="split">Acak kubu</button><button class="btn" data-act="showBoard">Klasemen ke semua HP</button></div>
       </div>
-      ${n < 3 ? `<div class="card warn">Baru ${n} orang yang masuk. Klik <b>📱 QR Join</b> biar yang lain scan.</div>` : ''}
+      ${n < 3 ? `<div class="card warn">Baru ${n} orang yang masuk. Klik <b>Tampilin QR</b> biar yang lain scan.</div>` : ''}
       ${pickId ? `
         <section class="group aipick">
-          <h3>⭐ Game buat acara ini <small>${ai.custom ? 'game custom' : 'dipilih di studio'}${ai.rounds ? ` • ${ai.rounds} konten` : ''}${ai.topic ? ` • topik: ${esc(ai.topic)}` : ''}${ai.doc ? ` • materi: ${esc(ai.doc)}` : ''}</small></h3>
+          <h3>Game buat acara ini <small>${ai.custom ? 'game custom' : 'dipilih di studio'}${ai.rounds ? `, ${ai.rounds} konten` : ''}${ai.topic ? `, topik: ${esc(ai.topic)}` : ''}${ai.doc ? `, materi: ${esc(ai.doc)}` : ''}</small></h3>
           <div class="tiles">${tile(GAMES[pickId], pickId, 'hero')}</div>
         </section>` : ''}
       ${pickId ? '' : `
       <section class="group">
-        <h3>🔥 Paling dicari <small>Diurutin dari kunjungan Wikipedia ke game sejenis, minggu ${week(TREND.week)}</small></h3>
-        <div class="tiles">${TREND.ranked.map((t) => tile(GAMES[t.engine], t.engine, '', t)).join('')}</div>
+        <h3>Paling dicari <small>Diurutin dari kunjungan Wikipedia ke game sejenis, minggu ${week(TREND.week)}</small></h3>
+        <div class="tiles">${TREND.ranked.map((t) => tile(GAMES[t.engine], t.engine, t.rank <= 3 ? 'top' : '', t)).join('')}</div>
       </section>
       <section class="group">
-        <h3>🎯 Pilihan kami <small>Belum ada data trend yang kuat, tapi seru buat selingan</small></h3>
+        <h3>Pilihan kami <small>Belum ada data trend yang kuat, cocok buat selingan</small></h3>
         <div class="tiles">${TREND.picks.map((id) => tile(GAMES[id], id)).join('')}</div>
       </section>`}`;
     },
@@ -51,11 +52,11 @@ export function makeMenu(GAMES) {
       return `<div class="card center lobby">
         <div class="bigav">${esc(C.me.av)}</div>
         <h2>Halo, ${esc(C.me.name)}!</h2>
-        <p class="teamtag t${C.me.team}">Lu di ${C.me.team === 'A' ? '🟢' : '🟡'} ${esc(teamName(C.me.team))}</p>
-        <p class="muted">Host lagi milih game. Ramein dulu pake tombol reaksi di bawah 👇</p>
+        <p class="teamtag t${C.me.team}">Lu di ${esc(teamName(C.me.team))}</p>
+        <p class="muted">Host lagi milih game. Ramein dulu pakai tombol reaksi di bawah.</p>
       </div>
       <div class="card"><h3>Yang udah masuk (${C.active.length})</h3><div class="chips">${C.active.map((p) => chip(p)).join('')}</div></div>
-      ${ranked.some((p) => p.pts) ? `<div class="card"><h3>🏆 Top 5</h3><ol class="board">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span>${chip(p)}<b>${p.pts || 0}</b></li>`).join('')}</ol></div>` : ''}`;
+      ${ranked.some((p) => p.pts) ? `<div class="card"><h3>Top 5</h3><ol class="board">${ranked.map((p, i) => `<li><span class="rank">${i + 1}</span>${chip(p)}<b>${p.pts || 0}</b></li>`).join('')}</ol></div>` : ''}`;
     },
     psig: (C) => JSON.stringify([C.stage.k, C.me, C.active.map((p) => [p.name, p.av, p.team, p.pts])]),
   };
@@ -72,12 +73,12 @@ async function start(C, g) {
 }
 
 export const board = {
-  id: 'board', name: 'Klasemen', emoji: '🏆',
-  host: (C) => `<div class="card">${C.S.boardHtml(C)}</div><div class="hostbar"><button class="btn primary" data-act="toMenu">🏠 Balik ke menu</button></div>`,
+  id: 'board', name: 'Klasemen',
+  host: (C) => `<div class="card">${C.S.boardHtml(C)}</div><div class="hostbar"><button class="btn primary" data-act="toMenu">Balik ke menu</button></div>`,
   hostActs: { toMenu: (C) => C.H.menu() },
   player: (C) => {
     const rank = [...C.plist].sort((a, b) => (b.pts || 0) - (a.pts || 0)).findIndex((p) => p.id === C.me.id) + 1;
-    return `<div class="card center"><p>Peringkat lu</p><div class="bignum">#${rank}</div><p class="muted">${C.me.pts || 0} poin</p></div><div class="card">${C.S.boardHtml(C, 10)}</div>`;
+    return `<div class="card center"><p>Peringkat lu</p><div class="bignum">${rank}</div><p class="muted">${C.me.pts || 0} poin</p></div><div class="card">${C.S.boardHtml(C, 10)}</div>`;
   },
   fx: (C, prev) => { if (!prev || prev.k !== C.stage.k) { sfx.win(); confetti(160); } },
 };

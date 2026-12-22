@@ -10,20 +10,20 @@ const EMPTY = { ok: [], feed: [] };
 let pen = 0; // selected color on the drawer's phone
 
 const g = {
-  id: 'gambar', name: 'Gambar Kilat', like: 'Pictionary', emoji: '🎨', group: 'battle',
+  id: 'gambar', name: 'Gambar Kilat', like: 'Pictionary', group: 'battle',
   timers: [{ k: 'draw', label: 'Waktu gambar', def: 75 }],
   blurb: 'Satu orang gambar di HP, yang lain adu cepet nebak.',
   steps: ['Gantian jadi penggambar. Kata rahasianya cuma muncul di HP dia.', 'Gambarnya langsung kelihatan di semua layar. Ga boleh nulis huruf atau angka!', 'Ketik tebakan di HP, boleh berkali-kali. Makin cepet bener, makin gede poinnya.', 'Penggambar dapet +2 tiap ada yang bener (maks 10).'],
-  say: 'Gambar Kilat! Ga perlu jago gambar, yang penting kebaca 🎨',
+  say: 'Gambar Kilat! Ga perlu jago gambar, yang penting kebaca',
   min: 3,
   async start(C) { await C.H.setStage('gambar', { phase: 'intro' }); },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('next', '▶️ Mulai gambar', 'primary xl'));
-    if (st.phase === 'end') return endCard(C, 'Juara Gambar Kilat', st.gains) + bar(btn('toMenu', '🏠 Menu', 'primary'));
-    if (st.phase === 'reveal') return revealHtml(C) + bar(st.turn < st.of ? btn('next', '▶️ Penggambar berikutnya', 'primary xl') : btn('finish', '🏁 Lihat juara', 'primary xl'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('next', 'Mulai gambar', 'primary xl'));
+    if (st.phase === 'end') return endCard(C, 'Juara Gambar Kilat', st.gains) + bar(btn('toMenu', 'Menu', 'primary'));
+    if (st.phase === 'reveal') return revealHtml(C) + bar(st.turn < st.of ? btn('next', 'Penggambar berikutnya', 'primary xl') : btn('finish', 'Lihat juara', 'primary xl'));
     return `<div class="card center">${head(C)}${timer(st.endsAt, DUR(C))}${board()}<div id="ghint" class="ghint">${esc(st.hint)}</div><div id="gfeed">${feed(C)}</div></div>`
-      + bar(btn('reveal', '⏭️ Buka jawaban'), btn('reword', '🔄 Ganti kata'), btn('next', '👤 Ganti penggambar'));
+      + bar(btn('reveal', 'Buka jawaban'), btn('reword', 'Ganti kata'), btn('next', 'Ganti penggambar'));
   },
   hostMount: (el, C) => paint(el, C),
   hostActs: {
@@ -48,11 +48,11 @@ const g = {
     if (st.phase === 'reveal') return revealHtml(C);
     if (st.phase !== 'draw') return wait();
     if (C.me.id === st.drawer) return `<div class="card gdraw"><div class="center"><small class="muted">Gambar ini, jangan ditulis:</small><div class="gword">${esc((C.secret || {}).word || '...')}</div></div>${timer(st.endsAt, DUR(C), false)}
-      ${board()}<div class="gtools">${COLORS.map((c, i) => `<button class="gcol ${i === pen ? 'sel' : ''}" data-act="pen" data-arg="${i}" style="background:${c}" aria-label="${i === 5 ? 'Penghapus' : 'Warna ' + (i + 1)}">${i === 5 ? '🧽' : ''}</button>`).join('')}
-      <button class="btn sm" data-act="undo">↩️</button><button class="btn sm" data-act="wipe">🗑️</button></div><div id="gfeed">${feed(C)}</div></div>`;
+      ${board()}<div class="gtools">${COLORS.map((c, i) => `<button class="gcol ${i === 5 ? 'er' : ''} ${i === pen ? 'sel' : ''}" data-act="pen" data-arg="${i}" style="background:${c}" aria-label="${i === 5 ? 'Penghapus' : 'Warna ' + (i + 1)}">${i === 5 ? 'Hapus' : ''}</button>`).join('')}
+      <button class="btn sm" data-act="undo">Batalin</button><button class="btn sm" data-act="wipe">Kosongin</button></div><div id="gfeed">${feed(C)}</div></div>`;
     const done = okList(st).includes(C.me.id);
     return `<div class="card center">${head(C)}${timer(st.endsAt, DUR(C), false)}${board()}<div id="ghint" class="ghint">${esc(st.hint)}</div>
-      ${done ? '<div class="card center result good"><h2>✅ Bener! Jangan dibocorin ya</h2></div>' : `<form class="grow" data-guess><input id="gin" class="big-input" maxlength="40" autocomplete="off" placeholder="Tebakan lu..."><button type="button" class="btn primary" data-act="guess">Tebak</button></form><p id="gfb" class="gfb"></p>`}
+      ${done ? '<div class="card center result good"><h2>Bener! Jangan dibocorin ya</h2></div>' : `<form class="grow" data-guess><input id="gin" class="big-input" maxlength="40" autocomplete="off" placeholder="Tebakan lu..."><button type="button" class="btn primary" data-act="guess">Tebak</button></form><p id="gfb" class="gfb"></p>`}
       <div id="gfeed">${feed(C)}</div></div>`;
   },
   // Everything that changes while people type or draw goes through pupdate, so the phone keyboard and the pen never reset.
@@ -69,7 +69,7 @@ const g = {
     set('#gfeed', feed(C));
     set('#ghint', esc(C.stage.hint));
     const fb = (C.stage.fb || {})[C.me.id];
-    set('#gfb', fb ? `🔥 "${esc(fb)}" dikit lagi!` : '');
+    set('#gfb', fb ? `"${esc(fb)}" dikit lagi!` : '');
   },
   playerActs: {
     guess: (C) => {
@@ -90,7 +90,7 @@ const g = {
     if (!changed(C, prev)) {
       const me = C.me && C.me.id;
       const n = okList(st).length;
-      if (n > okList(prev).length) { if (me && okList(st)[n - 1] === me) { sfx.good(); splash('✅', 'good'); vibe([30, 40, 30]); } else sfx.pop(); }
+      if (n > okList(prev).length) { if (me && okList(st)[n - 1] === me) { sfx.good(); splash('BENER', 'good'); vibe([30, 40, 30]); } else sfx.pop(); }
       return;
     }
     if (st.phase === 'draw') { sfx.go(); if (C.me && C.me.id === st.drawer) { pen = 0; vibe([60, 40, 60]); } }
@@ -104,7 +104,7 @@ const board = () => `<canvas id="gcv" class="gcv" width="${W}" height="${H}"></c
 const head = (C) => { const p = C.pl(C.stage.drawer); return `<div class="qmeta">Gambar ${C.stage.turn}/${C.stage.of}</div><p>${chip(p)} dari ${esc(teamName(p.team))} lagi gambar</p>`; };
 const feed = (C) => {
   const st = C.stage;
-  return `<div class="chips gfeed">${okList(st).map((id) => chip(C.pl(id), ' ✅')).join('')}${(st.feed || []).map((x) => `<span class="chip">${esc(C.pl(x.id).av)} ${esc(x.t)}</span>`).join('')}</div>`;
+  return `<div class="chips gfeed">${okList(st).map((id) => chip(C.pl(id), ' bener')).join('')}${(st.feed || []).map((x) => `<span class="chip">${esc(C.pl(x.id).av)} ${esc(x.t)}</span>`).join('')}</div>`;
 };
 const mask = (w, first) => w.split(' ').map((x) => [...x].map((c, i) => (first && i === 0 ? c.toUpperCase() : '_')).join(' ')).join('   ');
 
@@ -206,7 +206,7 @@ function revealHtml(C) {
   const st = C.stage;
   const list = Object.entries(st.gains || {}).sort((a, b) => b[1] - a[1]);
   return `<div class="card center"><p class="muted">Jawabannya</p><div class="gword">${esc(st.word)}</div>${board()}
-    ${list.length ? `<div class="chips" style="justify-content:center">${list.map(([id, n]) => chip(C.pl(id), ` ${id === st.drawer ? '🎨 ' : ''}+${n}`)).join('')}</div>` : '<p>Ga ada yang bener 😅</p>'}</div>`;
+    ${list.length ? `<div class="chips" style="justify-content:center">${list.map(([id, n]) => chip(C.pl(id), ` ${id === st.drawer ? 'gambar ' : ''}+${n}`)).join('')}</div>` : '<p>Ga ada yang bener</p>'}</div>`;
 }
 
 export default g;

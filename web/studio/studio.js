@@ -53,7 +53,7 @@ function render() {
 
 const loginHtml = () => `
   <h1>Bikin game dari materi acara lu sendiri</h1>
-  <p>Upload materinya, AI bikin soalnya, peserta main dari HP tanpa install.</p>
+  <p class="lead">Upload materinya, AI bikin soalnya, peserta main dari HP tanpa install.</p>
   <div class="card">
     <h2>Masuk sebagai host</h2>
     <p class="muted">Peserta ga perlu akun, cukup kode room.</p>
@@ -97,13 +97,13 @@ const createHtml = () => `
   </form>`;
 
 const choicesHtml = () => games.map((g, i) => choice(g.id, g.name, (i === 0 ? 'Rekomendasi utama: ' : '') + g.reasons.join(', '))).join('')
-  + me.custom_games.map((g) => choice(g.id, '🧪 ' + g.name, g.desc)).join('');
+  + me.custom_games.map((g) => choice(g.id, g.name, g.desc)).join('');
 const choice = (id, name, sub) => `<label class="choice"><input type="radio" name="game_id" value="${esc(id)}" required ${id === form.game_id ? 'checked' : ''}><span>${esc(name)}<small>${esc(sub)}</small></span></label>`;
 
 const roomHtml = () => `
   <div class="card center" id="room">
     <h2>Room ${esc(room.game)} siap</h2>
-    <div class="code">${esc(room.code)}</div>
+    <div class="code"><span class="codetiles" role="img" aria-label="${esc(room.code)}">${[...room.code].map((c) => `<i ${/\d/.test(c) ? 'class="num"' : ''} aria-hidden="true">${esc(c)}</i>`).join('')}</span></div>
     <p>${room.items ? `${room.items} konten, maksimal` : 'Maksimal'} ${room.max_players} pemain.</p>
     ${!room.items ? '<p class="muted">Game ini ga butuh soal, jadi kuota lu ga kepotong.</p>' : room.by_ai ? '' : '<p class="muted">AI lagi penuh, jadi kontennya dari generator cadangan yang lebih sederhana. Kuota lu ga kepotong, boleh coba bikin lagi nanti.</p>'}
     <a class="btn primary xl" href="${esc(room.host_url)}" target="_blank" rel="noopener">Buka layar host</a>
@@ -126,7 +126,7 @@ const chatHtml = () => `
 
 function proposalHtml(p, i) {
   if (p.kind === 'custom') {
-    return `<div class="proposal"><b>🧪 Game baru</b><p>${esc(p.idea)}</p>${me.plan.custom_games
+    return `<div class="proposal"><b>Game baru</b><p>${esc(p.idea)}</p>${me.plan.custom_games
       ? `<button type="button" class="btn gold" data-act="chatCustom" data-arg="${i}">Rancang game ini</button>`
       : '<p class="muted">Game custom ada di paket premium. <a href="#harga">Lihat harga</a></p>'}</div>`;
   }
@@ -140,11 +140,11 @@ const customHtml = () => (me.plan.custom_games ? `
     <h2>Game custom</h2>
     <label for="f-idea">Ceritain ide game lu</label><input id="f-idea" name="idea" maxlength="500" required placeholder="mis. tebak istilah kantor, kubu lawan boleh nyuri poin">
     <button class="btn xl">Rancang game</button>
-    ${me.custom_games.map((g) => `<div class="row"><span style="flex:1">🧪 ${esc(g.name)}</span><button type="button" class="btn sm del" data-act="editGame" data-arg="${esc(g.id)}">Ubah</button><button type="button" class="btn sm del" data-act="delGame" data-arg="${esc(g.id)}">Hapus</button></div>`).join('')}
+    ${me.custom_games.map((g) => `<div class="row"><span style="flex:1">${esc(g.name)}</span><button type="button" class="btn sm del" data-act="editGame" data-arg="${esc(g.id)}">Ubah</button><button type="button" class="btn sm del" data-act="delGame" data-arg="${esc(g.id)}">Hapus</button></div>`).join('')}
   </form>${editorHtml()}` : `
   <div class="card">
-    <h2>🧪 Game custom</h2>
-    <p>Punya ide game sendiri? AI rancang aturannya, lu ubah sesuka lu, terus langsung dimainin.</p>
+    <h2>Game custom</h2>
+    <p>Tulis ide game lu, AI rancang aturannya, terus lu bisa ubah sebelum dimainin.</p>
     <p class="muted">Ada di paket premium. <a href="#harga">Lihat harga</a></p>
   </div>`);
 
@@ -167,7 +167,7 @@ function editorHtml() {
 }
 
 const ordersHtml = () => `
-  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}${o.qris && (o.status === 'pending' || (o.status === 'failed' && o.note)) ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">${o.status === 'pending' ? 'Bayar' : 'Kirim bukti lagi'}</button>` : ''}${o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> • <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
+  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}${o.qris && (o.status === 'pending' || (o.status === 'failed' && o.note)) ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">${o.status === 'pending' ? 'Bayar' : 'Kirim bukti lagi'}</button>` : ''}${o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
   <p class="center"><button class="btn sm" data-act="deleteMe">Hapus akun</button></p>`;
 
 // Bayar QRIS manual: nominalnya unik per pesanan, itu yang dipakai admin buat nyocokin uang masuk.
@@ -230,11 +230,17 @@ function pricingHtml() {
   const buy = (p) => (!plans.payments ? '<p class="muted">Pembayaran segera dibuka.</p>'
     : me?.consented ? `<button class="btn gold xl" data-act="buy" data-arg="${p.id}">Beli</button>` : '<p class="muted">Masuk dulu buat beli.</p>');
   const desc = { ticket: 'Buat sekali acara. Beli sekarang, aktifin pas hari H.', monthly: 'Buat yang sering bikin acara. Ga diperpanjang otomatis.' };
+  const row = (name, about, price, items, action = '') => `<div class="plan">
+      <div><h3>${esc(name)}</h3><p class="muted">${about}</p></div>
+      <ul>${items.map((x) => `<li>${x}</li>`).join('')}</ul>
+      <div class="pbuy"><div class="price">${rupiah(price)}</div>${action}</div>
+    </div>`;
   return `<h2>Harga</h2>
+  <p class="muted">Semua paket dapet 15 game dan bisa upload materi. Yang beda kuotanya.</p>
   ${plans.payments && plans.test_mode ? '<p class="notice">Mode uji: pembayaran belum pakai uang beneran.</p>' : ''}
   <div class="plans">
-    <div class="card plan"><h3>Gratis</h3><div class="price">Rp0</div><ul><li>${free.rooms} room AI per bulan</li><li>Sampai ${free.players} pemain</li><li>Semua 15 game</li><li>Upload materi</li><li>${free.chats} pesan chat Game Master per hari</li></ul></div>
-    ${plans.products.map((p) => `<div class="card plan"><h3>${esc(p.name)}</h3><div class="price">${rupiah(p.price)}</div><ul><li>${p.limits.rooms} room AI</li><li>Sampai ${p.limits.players} pemain (tergantung game)</li><li>Semua 15 game</li><li>Upload materi</li><li>Bikin game custom</li><li>${p.limits.chats} pesan chat Game Master per hari</li></ul><p class="muted">${desc[p.id]}</p>${buy(p)}</div>`).join('')}
+    ${row('Gratis', 'Buat nyoba atau acara kecil.', 0, [`${free.rooms} room AI per bulan`, `Sampai ${free.players} pemain`, `${free.chats} pesan chat Game Master per hari`])}
+    ${plans.products.map((p) => row(p.name, desc[p.id], p.price, [`${p.limits.rooms} room AI`, `Sampai ${p.limits.players} pemain (tergantung game)`, `${p.limits.chats} pesan chat Game Master per hari`, 'Bikin game custom'], buy(p))).join('')}
   </div>`;
 }
 

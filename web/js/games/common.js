@@ -7,7 +7,7 @@ export { esc, chip, timer, arr, sfx, splash, confetti, vibe };
 // Rules card shown on every screen during a game's intro phase.
 export function intro(g, extra = '') {
   return `<div class="card intro">
-    <div class="gtitle"><span class="ge">${g.emoji}</span><h2>${esc(g.name)}</h2></div>
+    <div class="gtitle"><h2>${esc(g.name)}</h2></div>
     <p class="blurb">${esc(g.blurb)}</p>
     <ol class="steps">${g.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${g.like ? `<p><small>Cara mainnya sejenis ${esc(g.like)}. Sigmagenk Arena dibuat sendiri dan ga berafiliasi dengan pemilik game lain.</small></p>` : ''}${extra}
   </div>`;
@@ -30,8 +30,8 @@ export const changed = (C, prev) => !prev || prev.k !== C.stage.k || prev.phase 
 export const sortBy = (a, f) => [...a].sort((x, y) => f(y) - f(x));
 export function endCard(C, title = 'Game Selesai!', gains) {
   const list = gains ? Object.entries(gains).filter(([, v]) => v).sort((a, b) => b[1] - a[1]).slice(0, 8) : [];
-  return `<div class="card center"><h2>🏁 ${esc(title)}</h2>
-    ${list.length ? `<ol class="board">${list.map(([id, v], i) => `<li style="--i:${i}"><span class="rank">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${chip(C.pl(id))}<b>+${v}</b></li>`).join('')}</ol>` : ''}
+  return `<div class="card center"><h2>${esc(title)}</h2>
+    ${list.length ? `<ol class="board">${list.map(([id, v], i) => `<li style="--i:${i}"><span class="rank">${i + 1}</span>${chip(C.pl(id))}<b>+${v}</b></li>`).join('')}</ol>` : ''}
   </div>`;
 }
 
@@ -115,7 +115,7 @@ export function mountSpin(el, C, onEnd) {
       if (onEnd) onEnd();
       if (now - endAt > 600) return;
       sfx.win();
-      if (C.me && C.me.id === st.speaker) { vibe([100, 50, 100]); splash('🎤 LU!'); } else confetti(40);
+      if (C.me && C.me.id === st.speaker) { vibe([100, 50, 100]); splash('GILIRAN LU!'); } else confetti(40);
       return;
     }
     // Slows down as it approaches the end.

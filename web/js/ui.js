@@ -75,6 +75,8 @@ export function renderKeep(el, html) {
 }
 
 export const avatarOf = (p) => (p ? `<span class="av">${esc(p.av || '🙂')}</span>` : '');
+// Kode room sebagai deretan kartu huruf. Dibaca screen reader sebagai satu kode, bukan huruf satu-satu.
+export const codeTiles = (code) => `<span class="codetiles" role="img" aria-label="${esc(code)}">${[...String(code)].map((c) => `<i ${/\d/.test(c) ? 'class="num"' : ''} aria-hidden="true">${esc(c)}</i>`).join('')}</span>`;
 export const nameOf = (p) => (p ? esc(p.name) : '?');
 export const chip = (p, extra = '') => (p && !p.none ? `<span class="chip t${p.team || ''}">${avatarOf(p)}${nameOf(p)}${extra}</span>` : '');
 let TEAM_NAMES = { A: 'Kubu Hijau', B: 'Kubu Emas' };
