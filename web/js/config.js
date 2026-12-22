@@ -16,8 +16,8 @@ export const API_URL = 'https://ai-game-generator-production.up.railway.app';
 // Tombol login di studio web. Tiap provider harus di-Enable dulu di Firebase > Authentication > Sign-in method.
 // Pilihan: 'google', 'microsoft', 'facebook', 'github'.
 export const LOGIN_PROVIDERS = ['google'];
-// Kontak yang tampil di halaman syarat (wajib ada sebelum buka pembayaran).
-export const SUPPORT_CONTACT = '';
+// Nomor WhatsApp buat pembeli, format 62... tanpa tanda. Tampil di halaman bayar dan syarat.
+export const SUPPORT_WA = '6281906209242';
 
 // Studio buat bikin game pakai AI: studio web kalau API udah jalan, kalau belum masih studio Streamlit.
 export const STUDIO_URL = API_URL ? 'studio/' : 'https://ai-game-generator-noqnuu3udncfaceoksugxa.streamlit.app';
