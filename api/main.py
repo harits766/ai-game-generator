@@ -128,9 +128,11 @@ def options():
 
 
 @app.post("/api/chat")
-def chat_message(body: chat.ChatIn, user: User = Depends(consented_user)):
+def chat_message(body: chat.ChatIn, request: Request, user: User = Depends(consented_user)):
     """Jawabannya NDJSON: baris {"step"} tiap tool selesai jalan, ditutup satu baris {"done"}."""
     lines = chat.answer(user.id, body)
+    if "application/x-ndjson" not in request.headers.get("accept", ""):      # halaman studio versi lama, nunggu satu JSON
+        return chat.single(lines)
     return StreamingResponse((json.dumps(x, ensure_ascii=False) + "\n" for x in lines), media_type="application/x-ndjson",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
