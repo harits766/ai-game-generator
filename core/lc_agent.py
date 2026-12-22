@@ -9,6 +9,7 @@ Middleware yang dipasang:
 from __future__ import annotations
 
 import json
+import time
 from typing import Callable
 
 from langchain.agents import create_agent
@@ -18,27 +19,33 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import StructuredTool
 
 from .config import MAX_AGENT_STEPS
-from .llm import (BudgetExceeded, _model_id, is_openai, is_rate_limit, mark_rate_limited,
-                  openai_budget_ok, record_openai_call)
+from .llm import (BudgetExceeded, Call, _model_id, cost, is_openai, is_rate_limit, mark_rate_limited,
+                  openai_budget_ok, record, usage)
 
 
 class RateLimitMarker(AgentMiddleware):
     """Pengaman kuota & biaya di setiap percobaan model:
     - model yang kena 429 dicatat supaya pesan berikutnya langsung pakai cadangan
-    - panggilan OpenAI (berbayar) dihitung dan ditolak kalau batas harian tercapai
+    - tiap percobaan dicatat ke ledger, dan OpenAI (berbayar) ditolak kalau batas biayanya tercapai
     """
 
     def wrap_model_call(self, request, handler):
-        if is_openai(request.model):
-            if not openai_budget_ok():
-                raise BudgetExceeded("batas harian OpenAI tercapai")
-            record_openai_call()
+        model, paid = _model_id(request.model) or type(request.model).__name__, is_openai(request.model)
+        if paid and not openai_budget_ok():
+            raise BudgetExceeded("batas OpenAI tercapai")
+        start, tok, err = time.monotonic(), (0, 0), ""
         try:
-            return handler(request)
+            response = handler(request)
+            tok = usage(next((m for m in response.result if isinstance(m, AIMessage)), None))
+            return response
         except Exception as e:
             if is_rate_limit(e):
-                mark_rate_limited(e, _model_id(request.model))
+                mark_rate_limited(e, model)
+            err = f"{type(e).__name__}: {str(e)[:120]}"
             raise
+        finally:
+            record(Call("chat", "openai" if paid else "gemini", model, not err, int((time.monotonic() - start) * 1000),
+                        *tok, cost(model, *tok), err[:160]))
 
 
 def to_langchain_tools(spec: dict[str, tuple[str, dict, Callable]], trace: list[dict]) -> list[StructuredTool]:

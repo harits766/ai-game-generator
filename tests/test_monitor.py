@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import select
 
 from api import db, feedback, settings
-from core import complaints, drift, forecast, library, llm
+from core import complaints, drift, forecast, lc_agent, library, llm
 from core.catalog import get_game
 from core.documents import from_text
 from core.generator import KibulItem, _prompt, grounded
@@ -64,6 +64,18 @@ def test_openai_call_is_logged_and_stops_at_monthly_cap(env, openai, monkeypatch
     assert (c.provider, c.purpose, c.ok) == ("openai", "keluhan", True) and c.usd == pytest.approx(0.6)
     assert complaints.read("putus terus") == (["lag"], "aturan")      # batas lewat: dibaca aturan, bukan AI
     assert len(seen) == 1 and llm.model_names() == []
+
+
+def test_agent_loop_counts_against_the_same_cap(env, openai, monkeypatch):
+    """create_agent (core/lc_agent.py) lewat batas biaya yang sama dengan structured()."""
+    seen, reply = openai
+    monkeypatch.setenv("OPENAI_API_KEY", "k")
+    monkeypatch.setenv("OPENAI_MONTHLY_USD", "1")
+    reply["args"] = {}
+    schema = {"type": "object", "properties": {}}
+    with pytest.raises(llm.BudgetExceeded):          # tiap balasan palsu = $0,6 dan minta tool lagi, jadi yang ke-3 ditolak
+        lc_agent.run_agent(llm.chat_models(), {"cek": ("cek", schema, lambda: "ok")}, "s", [{"role": "user", "content": "x"}])
+    assert len(seen) == 2 and sum(c.usd for c in calls()) == pytest.approx(1.2)
 
 
 def test_unknown_model_is_priced_high():

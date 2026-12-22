@@ -238,7 +238,13 @@ def _model_id(m) -> str:
     return str(getattr(m, "model", "") or getattr(m, "model_name", "")).replace("models/", "")
 
 
-def _record(call: Call) -> None:
+def usage(message) -> tuple[int, int]:
+    """(token masuk, token keluar) dari AIMessage LangChain."""
+    use = getattr(message, "usage_metadata", None) or {}
+    return int(use.get("input_tokens", 0)), int(use.get("output_tokens", 0))
+
+
+def record(call: Call) -> None:
     if ledger is None:
         if call.provider == "openai":
             record_openai_call()
@@ -271,15 +277,14 @@ def structured(schema: type[T], system: str, prompt: str, temperature: float = 0
         try:
             out = m.with_structured_output(schema, include_raw=True, **how).invoke([("system", system), ("human", prompt)])
             obj = out["parsed"]
-            use = getattr(out["raw"], "usage_metadata", None) or {}
-            tok = (int(use.get("input_tokens", 0)), int(use.get("output_tokens", 0)))
+            tok = usage(out["raw"])
             if obj is None:
                 err = f"jawaban ga sesuai skema: {type(out.get('parsing_error')).__name__}"
         except Exception as e:
             if is_rate_limit(e):
                 mark_rate_limited(e, model)
             err = f"{type(e).__name__}: {str(e)[:120]}"
-        _record(Call(purpose, provider, model, obj is not None, int((time.monotonic() - start) * 1000), *tok,
+        record(Call(purpose, provider, model, obj is not None, int((time.monotonic() - start) * 1000), *tok,
                      cost(model, *tok), err[:160]))
         if obj is not None:
             return obj, model
