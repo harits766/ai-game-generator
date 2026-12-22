@@ -66,7 +66,7 @@ yang sama di dashboard Production.
 
 Sebelum terima uang beneran:
 - Pastiin `SUPPORT_WA` di `web/js/config.js` nomor yang aktif. Pembeli harus bisa ngehubungin lu.
-- Tutup studio Streamlit (`app.py`) buat umum. Di sana semua fitur masih gratis tanpa login.
+- Pastiin secret `STUDIO_OPEN` ga diisi di Streamlit Cloud. Kalau diisi `1`, studio lama kebuka lagi dan semua fiturnya gratis tanpa login.
 - Baca lagi `web/syarat.html`, itu janji lu ke pembeli (terutama bagian refund).
 
 ## Aturan main
