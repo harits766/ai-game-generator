@@ -9,7 +9,7 @@ Studio berbayar baru kebuka setelah langkah 4.
 | API | Railway Free, dari `Dockerfile` | Rp0 tanpa kartu (jatah $5/bulan, tidur setelah 5-10 menit sepi; jatah habis = mati sampai bulan depan) |
 | Database akun & pembayaran | Neon Postgres | Rp0 |
 | Login + room realtime | Firebase Spark | Rp0 (maks 100 HP/laptop nyambung barengan, total semua room) |
-| Pembayaran | Midtrans Snap | Potongan per transaksi |
+| Pembayaran | QRIS manual dulu, Midtrans Snap kalau udah punya NPWP | Potongan per transaksi |
 
 ## 1. Login Google
 Firebase Console, project `ai-game-arena-capstone`, menu Authentication:
@@ -35,6 +35,7 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 - `GEMINI_API_KEY`: dari Google AI Studio
 - `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Kalau belum ada, tombol beli jadi "segera dibuka".
 - `MIDTRANS_PRODUCTION`: `0`
+- `ADMIN_EMAILS`: akun Google yang boleh buka halaman admin, pisah pakai koma
 - `WEB_URL`: `https://ai-game-arena-capstone.netlify.app`
 - `FIREBASE_PROJECT_ID`: `ai-game-arena-capstone`
 - `FIREBASE_DB_URL`: sama dengan `databaseURL` di `web/js/config.js`
@@ -46,7 +47,17 @@ Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"
 ## 4. Nyalain studio
 Isi `API_URL` dan `SUPPORT_CONTACT` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
 
-## 5. Midtrans
+## 5. QRIS manual
+Login di studio pakai akun yang ada di `ADMIN_EMAILS`, klik **Admin**, terus upload gambar QRIS merchant. Begitu
+kepasang, tombol beli langsung kebuka dan itu **uang beneran**, jadi beresin dulu daftar "Sebelum terima uang beneran".
+
+Tiap pesanan nominalnya beda (harga dikurangi 1-499 rupiah). Cocokin angka itu sama uang masuk di aplikasi merchant,
+baru klik **Aktifkan**. Refund: klik **Refund** buat nyabut paketnya, uangnya transfer balik sendiri.
+
+Yang dipakai kalau dua-duanya keisi: Midtrans Production, lalu QRIS, lalu Midtrans Sandbox.
+Jadi buat tes Sandbox, copot dulu QRIS-nya.
+
+## 6. Midtrans
 Dashboard > Settings > Payment > Notification URL: `https://ai-game-generator-production.up.railway.app/api/webhooks/midtrans`
 
 Tes di Sandbox: beli tiket, bayar pakai simulator Midtrans, pastiin tiketnya muncul di studio. Setelah akun produksi
@@ -54,12 +65,13 @@ disetujui, ganti `MIDTRANS_SERVER_KEY` ke key Production dan `MIDTRANS_PRODUCTIO
 yang sama di dashboard Production.
 
 Sebelum terima uang beneran:
+- Isi `SUPPORT_CONTACT` di `web/js/config.js`. Pembeli harus bisa ngehubungin lu.
 - Tutup studio Streamlit (`app.py`) buat umum. Di sana semua fitur masih gratis tanpa login.
 - Baca lagi `web/syarat.html`, itu janji lu ke pembeli (terutama bagian refund).
 
 ## Aturan main
 - Harga dan kuota cuma diatur di `api/plans.py`.
-- Premium dikasih setelah API ngecek status langsung ke Midtrans. Satu order cuma bisa ngasih premium sekali.
+- Premium dikasih setelah API ngecek status langsung ke Midtrans, atau setelah admin klik Aktifkan (QRIS). Satu order cuma bisa ngasih premium sekali.
 - Kuota ga kepotong kalau AI gagal dan room pakai konten cadangan.
 - `COMMERCIAL_MODE=1` (default di Docker): ranking game cuma pakai pageviews Wikipedia. Data BoardGameGeek ga boleh
   dipakai komersial, jadi model daya tarik ga ikut.
