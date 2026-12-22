@@ -4,25 +4,25 @@ import { fresh, shuffle } from '../ui.js';
 
 const DDUR = (C) => dur(C, 'tod', 'do', 60);
 const VDUR = (C) => dur(C, 'tod', 'vote', 15);
-const KIND = { T: { n: 'JUJUR', e: '💬', p: 5 }, D: { n: 'BERANI', e: '🔥', p: 8 } };
+const KIND = { T: { n: 'JUJUR', p: 5 }, D: { n: 'BERANI', p: 8 } };
 
 const g = {
-  id: 'tod', name: 'Jujur atau Berani', like: 'Truth or Dare', emoji: '🎯', group: 'heboh',
+  id: 'tod', name: 'Jujur atau Berani', like: 'Truth or Dare', group: 'heboh',
   timers: [{ k: 'do', label: 'Waktu jawab/tantangan', def: 60 }, { k: 'vote', label: 'Waktu penilaian', def: 15 }],
   blurb: 'Roda milih orangnya, dia milih jujur atau tantangan, yang lain jadi juri.',
   steps: ['Roda muter dan milih 1 orang.', 'Dia pilih JUJUR (+5) atau BERANI (+8) di HP-nya. Pertanyaannya boleh diganti 1 kali.', 'Selesai, semua yang lain nilai di HP: SAH atau KURANG.', 'Mayoritas bilang sah = dapet poin. Nyerah = semua orang di kubu lawan +2.'],
-  say: 'Jujur atau berani? Yang ga nyaman boleh ganti atau nyerah, ga usah dipaksa ya 🎯',
+  say: 'Jujur atau berani? Yang ga nyaman boleh ganti atau nyerah, ga usah dipaksa ya',
   min: 3,
   async start(C) { await C.H.setStage('tod', { phase: 'intro' }); },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('spin', '🎡 Putar roda', 'primary xl'));
-    if (st.phase === 'end') return endCard(C, 'Paling Berani', st.gains) + bar(btn('toMenu', '🏠 Menu', 'primary'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('spin', 'Putar roda', 'primary xl'));
+    if (st.phase === 'end') return endCard(C, 'Paling Berani', st.gains) + bar(btn('toMenu', 'Menu', 'primary'));
     const sp = C.pl(st.speaker);
-    if (st.phase === 'spin') return `<div class="card center">${roulette()}<p id="spinq" style="opacity:0;transition:.5s">${esc(sp.name)}, pilih di HP lu: Jujur atau Berani?</p></div>` + bar(btn('kind', '💬 Jujur', '', 'T'), btn('kind', '🔥 Berani', '', 'D'), btn('spin', '🎡 Putar ulang'));
-    if (st.phase === 'do') return `<div class="card center">${task(C)}${timer(st.endsAt, DDUR(C))}</div>` + bar(btn('vote', '✅ Udah, nilai sekarang', 'primary xl'), btn('swap', '🔄 Ganti'), btn('giveup', '🏳️ Nyerah'));
-    if (st.phase === 'vote') return `<div class="card center">${task(C)}${timer(st.endsAt, VDUR(C))}${progress(C, st.voters)}</div>` + bar(btn('count', '⏭️ Hitung'));
-    if (st.phase === 'result') return result(C) + bar(btn('spin', '🎡 Orang berikutnya', 'primary xl'), btn('finish', '🏁 Udahan'));
+    if (st.phase === 'spin') return `<div class="card center">${roulette()}<p id="spinq" style="opacity:0;transition:.5s">${esc(sp.name)}, pilih di HP lu: Jujur atau Berani?</p></div>` + bar(btn('kind', 'Jujur', '', 'T'), btn('kind', 'Berani', '', 'D'), btn('spin', 'Putar ulang'));
+    if (st.phase === 'do') return `<div class="card center">${task(C)}${timer(st.endsAt, DDUR(C))}</div>` + bar(btn('vote', 'Udah, nilai sekarang', 'primary xl'), btn('swap', 'Ganti'), btn('giveup', 'Nyerah'));
+    if (st.phase === 'vote') return `<div class="card center">${task(C)}${timer(st.endsAt, VDUR(C))}${progress(C, st.voters)}</div>` + bar(btn('count', 'Hitung'));
+    if (st.phase === 'result') return result(C) + bar(btn('spin', 'Orang berikutnya', 'primary xl'), btn('finish', 'Udahan'));
     return '';
   },
   hostMount: (el, C) => { if (C.stage.phase === 'spin') mountSpin(el, C, () => showQ(el)); },
@@ -50,15 +50,15 @@ const g = {
     if (st.phase === 'intro') return intro(g);
     if (st.phase === 'end') return endCard(C, 'Paling Berani', st.gains);
     if (st.phase === 'spin') return `<div class="card center">${roulette()}<div id="spinq" style="opacity:0;transition:.5s">${mine
-      ? `<h2>Lu pilih apa?</h2><div class="choices two">${Object.entries(KIND).map(([k, v]) => `<button class="btn bigbtn ${k === 'D' ? 'danger' : 'primary'}" data-act="kind" data-arg="${k}">${v.e} ${v.n}<br><small>+${v.p}</small></button>`).join('')}</div>`
+      ? `<h2>Lu pilih apa?</h2><div class="choices two">${Object.entries(KIND).map(([k, v]) => `<button class="btn bigbtn ${k === 'D' ? 'danger' : 'primary'}" data-act="kind" data-arg="${k}">${v.n}<br><small>+${v.p}</small></button>`).join('')}</div>`
       : `<p>${esc(sp.name)} lagi milih...</p>`}</div></div>`;
     if (st.phase === 'do') return `<div class="card center">${task(C)}${timer(st.endsAt, DDUR(C), false)}${mine
-      ? `<button class="btn primary xl" data-act="say" data-arg="done">✅ Udah</button><div class="row">${st.swapped ? '' : '<button class="btn" data-act="say" data-arg="swap">🔄 Ganti (1x)</button>'}<button class="btn" data-act="say" data-arg="quit">🏳️ Nyerah</button></div>`
+      ? `<button class="btn primary xl" data-act="say" data-arg="done">Udah</button><div class="row">${st.swapped ? '' : '<button class="btn" data-act="say" data-arg="swap">Ganti (1x)</button>'}<button class="btn" data-act="say" data-arg="quit">Nyerah</button></div>`
       : '<p class="muted">Simak baik-baik, abis ini lu yang nilai.</p>'}</div>`;
     if (st.phase === 'vote') {
-      if (!st.voters.includes(C.me.id)) return `<div class="card center"><div class="bigemoji">😬</div><h2>Yang lain lagi nilai lu...</h2></div>`;
-      if (C.mine) return `<div class="card center"><div class="bigemoji">${C.mine === 'Y' ? '👍' : '👎'}</div><p>Penilaian lu masuk</p></div>`;
-      return `<div class="card center">${task(C)}${timer(st.endsAt, VDUR(C), false)}<div class="choices two"><button class="btn primary bigbtn" data-act="rate" data-arg="Y">👍 SAH</button><button class="btn bigbtn" data-act="rate" data-arg="N">👎 KURANG</button></div></div>`;
+      if (!st.voters.includes(C.me.id)) return `<div class="card center"><h2>Yang lain lagi nilai lu...</h2></div>`;
+      if (C.mine) return `<div class="card center"><p>Penilaian lu masuk</p></div>`;
+      return `<div class="card center">${task(C)}${timer(st.endsAt, VDUR(C), false)}<div class="choices two"><button class="btn primary bigbtn" data-act="rate" data-arg="Y">SAH</button><button class="btn bigbtn" data-act="rate" data-arg="N">KURANG</button></div></div>`;
     }
     if (st.phase === 'result') return result(C);
     return wait();
@@ -79,14 +79,14 @@ const g = {
 };
 
 const showQ = (el) => { const q = el.querySelector('#spinq'); if (q) q.style.opacity = 1; };
-const task = (C) => { const st = C.stage, k = KIND[st.kind]; return `<p>${chip(C.pl(st.speaker))}</p><div class="qmeta">${k.e} ${k.n} +${k.p}</div><div class="quote">${esc(st.q)}</div>`; };
+const task = (C) => { const st = C.stage, k = KIND[st.kind]; return `<p>${chip(C.pl(st.speaker))}</p><div class="qmeta">${k.n} +${k.p}</div><div class="quote">${esc(st.q)}</div>`; };
 const keep = (C) => { const { speaker, kind, q } = C.stage; return { speaker, kind, q }; };
 const question = (k) => fresh('tod_' + k, TOD.filter((x) => x.k === k), 1)[0].q;
 
 function result(C) {
   const st = C.stage;
-  return `<div class="card center">${task(C)}<div class="bigemoji">${st.res === 'sah' ? '🎉' : st.res === 'nyerah' ? '🏳️' : '🙃'}</div><h2>${st.res === 'sah' ? `SAH! +${KIND[st.kind].p}` : st.res === 'nyerah' ? 'Nyerah, kubu lawan +2' : 'Kurang meyakinkan, 0 poin'}</h2>
-    ${st.res === 'nyerah' ? '' : `<p class="muted">👍 ${st.yes} &nbsp; 👎 ${st.no}</p>`}</div>`;
+  return `<div class="card center">${task(C)}<h2>${st.res === 'sah' ? `SAH! +${KIND[st.kind].p}` : st.res === 'nyerah' ? 'Nyerah, kubu lawan +2' : 'Kurang meyakinkan, 0 poin'}</h2>
+    ${st.res === 'nyerah' ? '' : `<p class="muted">Sah ${st.yes}, kurang ${st.no}</p>`}</div>`;
 }
 
 async function spin(C) {

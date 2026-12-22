@@ -55,7 +55,7 @@ export function confetti(n = 120) {
     document.body.appendChild(cv);
   }
   const W = (cv.width = innerWidth), H = (cv.height = innerHeight);
-  const cols = ['#34d399', '#fbbf24', '#f472b6', '#60a5fa', '#f87171', '#a78bfa'];
+  const cols = ['#7fd49a', '#f2b84b', '#ff8462', '#f4eddf'];
   for (let i = 0; i < n; i++) {
     parts.push({ x: W / 2 + (Math.random() - 0.5) * W * 0.4, y: H * 0.35, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 14 - 4,
       r: Math.random() * 6 + 3, c: cols[i % cols.length], a: Math.random() * 6, life: 0 });
@@ -78,7 +78,7 @@ export function floatEmoji(e, label = '') {
   const el = document.createElement('div');
   el.className = 'float-emoji';
   el.style.left = 8 + Math.random() * 80 + '%';
-  el.innerHTML = `<span>${e}</span>${label ? `<small>${label}</small>` : ''}`;
+  for (const [tag, text] of [['span', e], ['small', label]]) if (text) el.appendChild(document.createElement(tag)).textContent = text;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2600);
 }

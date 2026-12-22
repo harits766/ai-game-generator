@@ -6,35 +6,35 @@ import { fresh } from '../ui.js';
 const LEAD = 1200;
 const NN = (C) => rounds(C, 'kuis', 8);
 const DUR = (C) => dur(C, 'kuis', 'q', 15);
-const SHAPES = ['▲', '◆', '●', '■'];
+const LETTERS = ['A', 'B', 'C', 'D'];
 
 const g = {
-  id: 'kuis', name: 'Kuis Kilat', emoji: '⚡', group: 'battle',
+  id: 'kuis', name: 'Kuis Kilat', group: 'battle',
   timers: [{ k: 'q', label: 'Waktu jawab per soal', def: 15 }],
   blurb: 'Kuis pilihan ganda dari materi acara. Makin cepet jawab, makin gede poinnya.',
-  steps: ['Soal muncul di HP semua orang.', 'Pilih jawaban secepat mungkin, poin turun tiap detik.', 'Bener beruntun = bonus streak 🔥. Poin lu masuk ke kubu lu.'],
-  say: 'Kuis Kilat! Jempol siap? Yang paling cepet & bener, poinnya paling gede ⚡',
+  steps: ['Soal muncul di HP semua orang.', 'Pilih jawaban secepat mungkin, poin turun tiap detik.', 'Bener beruntun dapet bonus. Poin lu masuk ke kubu lu.'],
+  say: 'Kuis Kilat! Jempol siap? Yang paling cepet & bener, poinnya paling gede',
   async start(C) {
     C.H.mem = { qs: fresh('quiz', QUIZ, NN(C)), streak: {}, gains: {} };
     await C.H.setStage('kuis', { phase: 'intro', n: NN(C) });
   },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('next', '▶️ Mulai Soal 1', 'primary xl'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('next', 'Mulai soal 1', 'primary xl'));
     if (st.phase === 'q') {
       return `<div class="card qcard"><div class="qmeta">Soal ${st.i + 1}/${st.n}</div><h2 class="qtext">${esc(st.q.q)}</h2>${timer(st.endsAt, DUR(C))}
-        <div class="opts">${st.q.o.map((o, i) => `<div class="opt o${i}"><span>${SHAPES[i]}</span>${esc(o)}</div>`).join('')}</div>${progress(C)}</div>
-        ${bar(btn('reveal', '⏭️ Buka jawaban sekarang'))}`;
+        <div class="opts">${st.q.o.map((o, i) => `<div class="opt o${i}"><span>${LETTERS[i]}</span>${esc(o)}</div>`).join('')}</div>${progress(C)}</div>
+        ${bar(btn('reveal', 'Buka jawaban sekarang'))}`;
     }
     if (st.phase === 'reveal') {
       const tot = Math.max(1, st.dist.reduce((a, b) => a + b, 0));
       const top = Object.entries(st.gains || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
       return `<div class="card qcard"><div class="qmeta">Soal ${st.i + 1}/${st.n}</div><h2 class="qtext">${esc(st.q.q)}</h2>
-        <div class="opts">${st.q.o.map((o, i) => `<div class="opt o${i} ${i === st.a ? 'right' : 'dim'}"><span>${SHAPES[i]}</span>${esc(o)}<em class="cnt" style="--w:${(st.dist[i] / tot) * 100}%">${st.dist[i]}</em></div>`).join('')}</div>
-        ${top.length ? `<h3>⚡ Tercepat</h3><ol class="board">${top.map(([id, v], k) => `<li style="--i:${k}"><span class="rank">${k + 1}</span>${chip(C.pl(id))}<b>+${v}</b></li>`).join('')}</ol>` : '<p class="muted center">Ga ada yang bener 😅</p>'}</div>
-        ${bar(st.i + 1 < st.n ? btn('next', `▶️ Soal ${st.i + 2}`, 'primary xl') : btn('finish', '🏁 Lihat Juara', 'primary xl'))}`;
+        <div class="opts">${st.q.o.map((o, i) => `<div class="opt o${i} ${i === st.a ? 'right' : 'dim'}"><span>${LETTERS[i]}</span>${esc(o)}<em class="cnt" style="--w:${(st.dist[i] / tot) * 100}%">${st.dist[i]}</em></div>`).join('')}</div>
+        ${top.length ? `<h3>Tercepat</h3><ol class="board">${top.map(([id, v], k) => `<li style="--i:${k}"><span class="rank">${k + 1}</span>${chip(C.pl(id))}<b>+${v}</b></li>`).join('')}</ol>` : '<p class="muted center">Ga ada yang bener</p>'}</div>
+        ${bar(st.i + 1 < st.n ? btn('next', `Lanjut soal ${st.i + 2}`, 'primary xl') : btn('finish', 'Lihat juara', 'primary xl'))}`;
     }
-    if (st.phase === 'end') return endCard(C, 'Juara Kuis Kilat', st.gains) + bar(btn('toMenu', '🏠 Menu', 'primary'));
+    if (st.phase === 'end') return endCard(C, 'Juara Kuis Kilat', st.gains) + bar(btn('toMenu', 'Menu', 'primary'));
     return '';
   },
   hostActs: {
@@ -56,17 +56,16 @@ const g = {
     const st = C.stage;
     if (st.phase === 'intro') return intro(g);
     if (st.phase === 'q') {
-      if (C.mine) return `<div class="card center locked"><div class="bigshape o${C.mine.a}">${SHAPES[C.mine.a]}</div><p>Jawaban terkunci!</p><small class="muted">Nunggu yang lain...</small></div>`;
+      if (C.mine) return `<div class="card center locked"><div class="bigshape o${C.mine.a}">${LETTERS[C.mine.a]}</div><p>Jawaban terkunci!</p><small class="muted">Nunggu yang lain...</small></div>`;
       return `<div class="qmeta">Soal ${st.i + 1}/${st.n}</div><p class="qsmall">${esc(st.q.q)}</p>${timer(st.endsAt, DUR(C), false)}
-        <div class="bigopts">${st.q.o.map((o, i) => `<button class="opt o${i}" data-act="ans" data-arg="${i}"><span>${SHAPES[i]}</span>${esc(o)}</button>`).join('')}</div>`;
+        <div class="bigopts">${st.q.o.map((o, i) => `<button class="opt o${i}" data-act="ans" data-arg="${i}"><span>${LETTERS[i]}</span>${esc(o)}</button>`).join('')}</div>`;
     }
     if (st.phase === 'reveal') {
       const gain = (st.gains || {})[C.me.id];
       const my = st.picks ? st.picks[C.me.id] : undefined;
       return `<div class="card center result ${gain ? 'good' : 'bad'}">
-        <div class="bigemoji">${gain ? '✅' : my === undefined ? '⌛' : '❌'}</div>
         <h2>${gain ? `+${gain} poin` : my === undefined ? 'Kelamaan!' : 'Salah'}</h2>
-        ${gain && (st.streaks || {})[C.me.id] > 1 ? `<p class="streak">🔥 Streak ${(st.streaks || {})[C.me.id]}</p>` : ''}
+        ${gain && (st.streaks || {})[C.me.id] > 1 ? `<p class="streak">Bener ${(st.streaks || {})[C.me.id]}x beruntun</p>` : ''}
         <p class="muted">Jawaban: <b>${esc(st.q.o[st.a])}</b></p></div>`;
     }
     if (st.phase === 'end') return endCard(C, 'Juara Kuis Kilat', st.gains);

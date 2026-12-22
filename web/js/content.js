@@ -47,7 +47,7 @@ export function useCustom(GAMES, ai) {
   const c = ai && ai.custom;
   if (!c || !GAMES[ai.game]) return;
   const g = GAMES[ai.game];
-  base[ai.game] = base[ai.game] || { name: g.name, emoji: g.emoji, blurb: g.blurb, steps: g.steps, say: g.say };
-  Object.assign(g, { name: c.name, emoji: c.emoji || '🧪', blurb: c.blurb || g.blurb, steps: list(c.steps).length ? list(c.steps) : g.steps,
-    say: `${c.name}! Game custom buatan AI, mainnya pakai mesin ${c.base}. Gas!` });
+  base[ai.game] = base[ai.game] || { name: g.name, blurb: g.blurb, steps: g.steps, say: g.say };
+  Object.assign(g, { name: c.name, blurb: c.blurb || g.blurb, steps: list(c.steps).length ? list(c.steps) : g.steps,
+    say: `${c.name}! Game custom, cara mainnya mirip ${c.base}.` });
 }

@@ -8,21 +8,21 @@ const PRIZE = [20, 12, 8];
 const CDUR = (C, mode) => (mode === 'kata' ? dur(C, 'bingo', 'clue', 15) : dur(C, 'bingo', 'call', 7));
 
 const g = {
-  id: 'bingo', name: 'Bingo', emoji: '🔢', group: 'battle',
+  id: 'bingo', name: 'Bingo', group: 'battle',
   timers: [{ k: 'call', label: 'Jeda antar angka', def: 7 }, { k: 'clue', label: 'Waktu per petunjuk (mode kata)', def: 15 }],
   blurb: 'Tiap HP dapet kartu beda. Penuhin satu garis, terus pencet BINGO!',
   steps: ['Tiap orang dapet kartu acak di HP masing-masing.', 'Mode angka: tandain angka yang disebut. Mode kata: baca petunjuknya, cari katanya di kartu lu.', 'Satu garis penuh (mendatar, menurun, atau diagonal) = pencet BINGO!', 'Salah pencet, tombolnya kekunci 2 panggilan. Juara 1-3 dapet 20, 12, dan 8 poin.'],
-  say: 'Bingo! Pasang mata, jangan sampe kelewat 🔢',
+  say: 'Bingo! Pasang mata, jangan sampe kelewat',
   min: 2,
   async start(C) { await C.H.setStage('bingo', { phase: 'intro' }); },
   host(C) {
     const st = C.stage;
     if (st.phase === 'intro') {
       const ai = C.meta.ai && C.meta.ai.game === 'bingo';
-      return intro(g) + bar(btn('begin', '🔤 Mulai mode kata', ai ? 'primary xl' : 'xl', 'kata'), btn('begin', '🔢 Mulai mode angka', ai ? 'xl' : 'primary xl', 'angka'));
+      return intro(g) + bar(btn('begin', 'Mulai mode kata', ai ? 'primary xl' : 'xl', 'kata'), btn('begin', 'Mulai mode angka', ai ? 'xl' : 'primary xl', 'angka'));
     }
-    if (st.phase === 'end') return endCard(C, 'Juara Bingo', st.gains) + bar(btn('toMenu', '🏠 Menu', 'primary'));
-    return `<div class="card center">${callHtml(C)}${timer(st.endsAt, CDUR(C, st.mode))}${history(st)}${winners(C)}</div>` + bar(btn('call', '⏭️ Panggil berikutnya', 'primary xl'), btn('finish', '🏁 Udahan'));
+    if (st.phase === 'end') return endCard(C, 'Juara Bingo', st.gains) + bar(btn('toMenu', 'Menu', 'primary'));
+    return `<div class="card center">${callHtml(C)}${timer(st.endsAt, CDUR(C, st.mode))}${history(st)}${winners(C)}</div>` + bar(btn('call', 'Panggil berikutnya', 'primary xl'), btn('finish', 'Udahan'));
   },
   hostActs: {
     begin: (C, mode) => begin(C, mode),
@@ -50,9 +50,9 @@ const g = {
     const marks = marked(C);
     const locked = ((st.lock || {})[C.me.id] || 0) > st.n;
     return `<div class="card center">${callHtml(C)}${timer(st.endsAt, CDUR(C, st.mode), false)}</div>
-      ${rank >= 0 ? `<div class="card center result good"><h2>🎉 BINGO! Lu juara ${rank + 1}</h2></div>` : ''}
+      ${rank >= 0 ? `<div class="card center result good"><h2>BINGO! Lu juara ${rank + 1}</h2></div>` : ''}
       <div class="bcard ${st.mode}" style="--n:${size}">${card.map((t, i) => `<button class="bcell ${marks.includes(i) ? 'on' : ''}" data-act="mark" data-arg="${i}" ${rank >= 0 ? 'disabled' : ''}>${esc(t)}</button>`).join('')}</div>
-      ${rank >= 0 ? '' : `<button class="btn gold xl" data-act="claim" ${locked || !line(marks, size) ? 'disabled' : ''}>${locked ? '🔒 Belum bingo, tunggu 2 panggilan' : 'BINGO!'}</button>`}${history(st)}${winners(C)}`;
+      ${rank >= 0 ? '' : `<button class="btn gold xl" data-act="claim" ${locked || !line(marks, size) ? 'disabled' : ''}>${locked ? 'Belum bingo, tunggu 2 panggilan' : 'BINGO!'}</button>`}${history(st)}${winners(C)}`;
   },
   psig: (C) => JSON.stringify([C.stage, C.secret, C.mine]),
   playerActs: {
@@ -86,7 +86,7 @@ const callHtml = (C) => {
   return `<div class="qmeta">Panggilan ${st.n}/${st.of}</div>${st.mode === 'kata' ? `<h2 class="qtext">${esc(st.cur)}</h2>` : `<div class="bignum">${esc(st.cur)}</div>`}`;
 };
 const history = (st) => ((st.hist || []).length ? `<div class="chips bhist"><small class="muted">Udah keluar:</small>${[...st.hist].reverse().map((t) => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : '');
-const winners = (C) => { const w = C.stage.win || []; return w.length ? `<div class="chips" style="justify-content:center">${w.map((id, i) => chip(C.pl(id), ` ${['🥇', '🥈', '🥉'][i]}`)).join('')}</div>` : ''; };
+const winners = (C) => { const w = C.stage.win || []; return w.length ? `<div class="chips" style="justify-content:center">${w.map((id, i) => chip(C.pl(id), ` juara ${i + 1}`)).join('')}</div>` : ''; };
 
 // ---------- host ----------
 function deal(mem, id) {

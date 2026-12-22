@@ -6,30 +6,30 @@ const DDUR = (C) => dur(C, 'werewolf', 'day', 120);
 const VDUR = (C) => dur(C, 'werewolf', 'vote', 40);
 const hostMem = (C) => memo(C, { dead: [], seen: {} });
 const ROLE = {
-  w: { n: 'Serigala', e: '🐺', d: 'Tiap malam pilih 1 korban bareng serigala lain. Siang, pura-pura jadi warga.' },
-  s: { n: 'Peramal', e: '🔮', d: 'Tiap malam cek 1 orang: serigala atau bukan.' },
-  g: { n: 'Penjaga', e: '🛡️', d: 'Tiap malam lindungi 1 orang. Ga boleh orang yang sama 2 malam berturut-turut.' },
-  v: { n: 'Warga', e: '🧑‍🌾', d: 'Cari serigala lewat diskusi dan voting siang hari.' },
+  w: { n: 'Serigala', d: 'Tiap malam pilih 1 korban bareng serigala lain. Siang, pura-pura jadi warga.' },
+  s: { n: 'Peramal', d: 'Tiap malam cek 1 orang: serigala atau bukan.' },
+  g: { n: 'Penjaga', d: 'Tiap malam lindungi 1 orang. Ga boleh orang yang sama 2 malam berturut-turut.' },
+  v: { n: 'Warga', d: 'Cari serigala lewat diskusi dan voting siang hari.' },
 };
 const wolves = (n) => (n <= 6 ? 1 : n <= 11 ? 2 : n <= 16 ? 3 : 4);
 
 const g = {
-  id: 'werewolf', name: 'Malam Serigala', like: 'Werewolf', emoji: '🐺', group: 'heboh',
+  id: 'werewolf', name: 'Malam Serigala', like: 'Werewolf', group: 'heboh',
   timers: [{ k: 'night', label: 'Waktu malam', def: 35 }, { k: 'day', label: 'Waktu diskusi', def: 120 }, { k: 'vote', label: 'Waktu voting', def: 40 }],
   blurb: 'Serigala nyamar jadi warga. Bongkar sebelum desanya habis!',
   steps: ['Tiap orang dapet peran rahasia di HP: Serigala, Peramal, Penjaga, atau Warga.', 'Malam: semua pilih 1 orang di HP. Yang berefek cuma pilihan Serigala, Peramal, dan Penjaga.', 'Siang: korban diumumin, terus diskusi dan voting buat ngusir 1 orang.', 'Warga menang kalau semua serigala keusir. Serigala menang kalau jumlahnya udah sama dengan warga.'],
-  say: 'Desa ini ga aman... ada serigala di antara kita 🐺 HP jangan sampai diintip!',
+  say: 'Desa ini ga aman... ada serigala di antara kita. HP jangan sampai diintip!',
   min: 5,
   async start(C) { await C.H.setStage('werewolf', { phase: 'intro' }); },
   host(C) {
     const st = C.stage, n = C.active.length;
-    if (st.phase === 'intro') return intro(g, `<label>Jumlah serigala</label><input id="wwn" type="number" min="1" max="${Math.max(1, Math.floor((n - 1) / 2))}" value="${wolves(n)}">`) + (n < 4 ? '<div class="card warn">Butuh minimal 4 orang.</div>' : bar(btn('deal', '🃏 Bagi peran', 'primary xl')));
-    if (st.phase === 'end') return endHtml(C) + bar(btn('again', '🔁 Main lagi', 'primary'), btn('toMenu', '🏠 Menu'));
+    if (st.phase === 'intro') return intro(g, `<label for="wwn">Jumlah serigala</label><input id="wwn" type="number" min="1" max="${Math.max(1, Math.floor((n - 1) / 2))}" value="${wolves(n)}">`) + (n < 4 ? '<div class="card warn">Butuh minimal 4 orang.</div>' : bar(btn('deal', 'Bagi peran', 'primary xl')));
+    if (st.phase === 'end') return endHtml(C) + bar(btn('again', 'Main lagi', 'primary'), btn('toMenu', 'Menu'));
     const dead = graves(C);
-    if (st.phase === 'night') return `<div class="card center night"><div class="bigemoji">🌙</div><h2>Malam ke-${st.day}</h2><p>Semua pilih 1 orang di HP. Jangan saling intip!</p>${timer(st.endsAt, NDUR(C))}${progress(C, st.alive)}</div>${dead}` + bar(btn('dawn', '⏭️ Langsung pagi'));
-    if (st.phase === 'day') return `<div class="card center">${news(C)}<h2>Diskusi! Siapa serigalanya?</h2>${timer(st.endsAt, DDUR(C))}</div>${dead}` + bar(btn('vote', '🗳️ Mulai voting', 'primary xl'));
-    if (st.phase === 'vote') return `<div class="card center"><h2>🗳️ Voting</h2>${timer(st.endsAt, VDUR(C))}${progress(C, st.alive)}</div>${dead}` + bar(btn('count', '⏭️ Hitung suara'));
-    if (st.phase === 'out') return outHtml(C) + bar(btn('night', '🌙 Lanjut malam', 'primary xl'));
+    if (st.phase === 'night') return `<div class="card center night"><h2>Malam ke-${st.day}</h2><p>Semua pilih 1 orang di HP. Jangan saling intip!</p>${timer(st.endsAt, NDUR(C))}${progress(C, st.alive)}</div>${dead}` + bar(btn('dawn', 'Langsung pagi'));
+    if (st.phase === 'day') return `<div class="card center">${news(C)}<h2>Diskusi! Siapa serigalanya?</h2>${timer(st.endsAt, DDUR(C))}</div>${dead}` + bar(btn('vote', 'Mulai voting', 'primary xl'));
+    if (st.phase === 'vote') return `<div class="card center"><h2>Voting</h2>${timer(st.endsAt, VDUR(C))}${progress(C, st.alive)}</div>${dead}` + bar(btn('count', 'Hitung suara'));
+    if (st.phase === 'out') return outHtml(C) + bar(btn('night', 'Lanjut malam', 'primary xl'));
     return '';
   },
   hostActs: {
@@ -56,20 +56,20 @@ const g = {
     const alive = (st.alive || []).includes(me);
     const mates = (sec.mates || []).filter((id) => id !== me);
     // Closed by default so a neighbour glancing at the phone doesn't see the role.
-    const card = `<details class="secret"><summary><small>Tap buat liat/tutup peran lu</small></summary><div class="word">${role.e} ${role.n}</div><small>${role.d}</small>
+    const card = `<details class="secret"><summary><small>Tap buat liat/tutup peran lu</small></summary><div class="word">${role.n}</div><small>${role.d}</small>
       ${mates.length ? `<p>Temen serigala: ${mates.map((id) => chip(C.pl(id))).join('')}</p>` : ''}
-      ${sec.seen ? `<p>Hasil ramalan: ${Object.entries(sec.seen).map(([id, w]) => chip(C.pl(id), w ? ' 🐺' : ' bukan 🐺')).join('')}</p>` : ''}</details>`;
-    if (!alive) return `<div class="card center"><div class="bigemoji">👻</div><h2>Lu udah keluar</h2><p class="muted">Nonton aja, jangan bocorin apa-apa!</p></div>${st.phase === 'out' ? outHtml(C) : ''}${graves(C)}`;
+      ${sec.seen ? `<p>Hasil ramalan: ${Object.entries(sec.seen).map(([id, w]) => chip(C.pl(id), w ? ' serigala' : ' bukan serigala')).join('')}</p>` : ''}</details>`;
+    if (!alive) return `<div class="card center"><h2>Lu udah keluar</h2><p class="muted">Nonton aja, jangan bocorin apa-apa!</p></div>${st.phase === 'out' ? outHtml(C) : ''}${graves(C)}`;
     if (st.phase === 'night') {
       const ban = sec.role === 'g' ? sec.last : null;
       const pool = st.alive.filter((id) => (sec.role === 'g' || id !== me) && !(sec.role === 'w' && mates.includes(id)));
       const picks = sec.role === 'w' ? mates.filter((id) => C.inputs[id]).map((id) => `${esc(C.pl(id).name)} pilih ${esc(C.pl(C.inputs[id].t).name)}`).join(', ') : '';
       // Same layout for every role, so the screen doesn't give anyone away from a distance.
-      return card + `<div class="card night"><h2>🌙 Malam ke-${st.day}</h2><p class="muted">${{ w: 'Pilih korban', s: 'Pilih yang mau diramal', g: 'Pilih yang mau dilindungi', v: 'Pilih yang paling lu curigai (ga ada efeknya)' }[sec.role]}</p>${timer(st.endsAt, NDUR(C), false)}
+      return card + `<div class="card night"><h2>Malam ke-${st.day}</h2><p class="muted">${{ w: 'Pilih korban', s: 'Pilih yang mau diramal', g: 'Pilih yang mau dilindungi', v: 'Pilih yang paling lu curigai (ga ada efeknya)' }[sec.role]}</p>${timer(st.endsAt, NDUR(C), false)}
         ${picks ? `<p>${picks}</p>` : ''}${people(C, pool, C.mine && C.mine.t, ban)}</div>`;
     }
     if (st.phase === 'day') return `<div class="card center">${news(C)}<h2>Diskusi!</h2>${timer(st.endsAt, DDUR(C), false)}</div>` + card + graves(C);
-    if (st.phase === 'vote') return `<div class="card"><h2>🗳️ Usir siapa?</h2>${timer(st.endsAt, VDUR(C), false)}${people(C, st.alive.filter((id) => id !== me), C.mine && C.mine.t)}</div>` + card;
+    if (st.phase === 'vote') return `<div class="card"><h2>Usir siapa?</h2>${timer(st.endsAt, VDUR(C), false)}${people(C, st.alive.filter((id) => id !== me), C.mine && C.mine.t)}</div>` + card;
     if (st.phase === 'out') return outHtml(C) + card;
     return wait();
   },
@@ -78,8 +78,8 @@ const g = {
   fx(C, prev) {
     if (!changed(C, prev)) return;
     const st = C.stage;
-    if (st.phase === 'night') { sfx.whoosh(); splash('🌙'); }
-    if (st.phase === 'day') { if (st.died) { sfx.boom(); if (C.me && C.me.id === st.died) { splash('💀 LU!', 'bad'); vibe(400); } } else sfx.reveal(); }
+    if (st.phase === 'night') { sfx.whoosh(); splash('MALAM'); }
+    if (st.phase === 'day') { if (st.died) { sfx.boom(); if (C.me && C.me.id === st.died) { splash('LU KENA!', 'bad'); vibe(400); } } else sfx.reveal(); }
     if (st.phase === 'vote') sfx.go();
     if (st.phase === 'out') st.out ? sfx.boom() : sfx.whoosh();
     if (st.phase === 'end') { sfx.win(); confetti(); }
@@ -87,18 +87,18 @@ const g = {
 };
 
 const people = (C, ids, mine, ban) => `<div class="choices two">${ids.map((id) => { const p = C.pl(id); return `<button class="choice ${mine === id ? 'sel' : ''}" data-act="pick" data-arg="${id}" ${ban === id ? 'disabled style="opacity:.35"' : ''}><span class="av">${esc(p.av)}</span>${esc(p.name)}</button>`; }).join('')}</div><p class="muted center">Boleh ganti selama waktunya masih ada.</p>`;
-const news = (C) => { const st = C.stage; return st.died ? `<div class="bigemoji">💀</div><h2>${esc(C.pl(st.died).name)} jadi korban semalam</h2><p>Dia ${ROLE[st.role].e} ${ROLE[st.role].n}</p>` : '<div class="bigemoji">🌅</div><h2>Semalam ga ada korban</h2>'; };
-const graves = (C) => { const d = C.stage.dead || []; return d.length ? `<div class="card"><h3>Udah keluar</h3><div class="chips">${d.map((x) => chip(C.pl(x.id), ' ' + ROLE[x.r].e)).join('')}</div></div>` : ''; };
+const news = (C) => { const st = C.stage; return st.died ? `<h2>${esc(C.pl(st.died).name)} jadi korban semalam</h2><p>Dia ${ROLE[st.role].n}</p>` : '<h2>Semalam ga ada korban</h2>'; };
+const graves = (C) => { const d = C.stage.dead || []; return d.length ? `<div class="card"><h3>Udah keluar</h3><div class="chips">${d.map((x) => chip(C.pl(x.id), ': ' + ROLE[x.r].n)).join('')}</div></div>` : ''; };
 function outHtml(C) {
   const st = C.stage;
   const tally = Object.entries(st.tally || {}).sort((a, b) => b[1] - a[1]);
-  return `<div class="card center">${st.out ? `<div class="bigav">${esc(C.pl(st.out).av)}</div><h2>${esc(C.pl(st.out).name)} diusir!</h2><p>Ternyata ${ROLE[st.role].e} ${ROLE[st.role].n}</p>` : '<div class="bigemoji">🤝</div><h2>Suara seri, ga ada yang diusir</h2>'}
+  return `<div class="card center">${st.out ? `<div class="bigav">${esc(C.pl(st.out).av)}</div><h2>${esc(C.pl(st.out).name)} diusir!</h2><p>Ternyata ${ROLE[st.role].n}</p>` : '<h2>Suara seri, ga ada yang diusir</h2>'}
     <div class="chips" style="justify-content:center">${tally.map(([id, n]) => chip(C.pl(id), ` ${n} suara`)).join('')}</div></div>`;
 }
 function endHtml(C) {
   const st = C.stage;
-  return `<div class="card center"><div class="bigemoji">${st.winner === 'w' ? '🐺' : '🎉'}</div><h2>${st.winner === 'w' ? 'Serigala menang!' : 'Warga menang!'}</h2>
-    <div class="chips" style="justify-content:center">${Object.entries(st.roles).map(([id, r]) => chip(C.pl(id), ` ${ROLE[r].e}${(st.gains || {})[id] ? ` +${st.gains[id]}` : ''}`)).join('')}</div></div>`;
+  return `<div class="card center"><h2>${st.winner === 'w' ? 'Serigala menang!' : 'Warga menang!'}</h2>
+    <div class="chips" style="justify-content:center">${Object.entries(st.roles).map(([id, r]) => chip(C.pl(id), `: ${ROLE[r].n}${(st.gains || {})[id] ? ` +${st.gains[id]}` : ''}`)).join('')}</div></div>`;
 }
 
 // ---------- host ----------

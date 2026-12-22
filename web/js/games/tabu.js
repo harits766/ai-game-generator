@@ -7,11 +7,11 @@ const DUR = (C) => dur(C, 'tabu', 'turn', 60);
 const card = (st) => TABU[st.deck[st.ci % st.deck.length]];
 
 const g = {
-  id: 'tabu', name: 'Kata Terlarang', like: 'Taboo', emoji: '🚫', group: 'battle',
+  id: 'tabu', name: 'Kata Terlarang', like: 'Taboo', group: 'battle',
   timers: [{ k: 'turn', label: 'Waktu per giliran', def: 60 }],
   blurb: 'Jelasin kata tanpa nyebut kata terlarang. Kubu lawan pegang tombol BUZZ!',
-  steps: ['1 orang dari kubu yang main jadi penjelas, kata rahasia muncul di HP-nya.', 'Kubunya teriak nebak. Bener = tap ✅, susah = ⏭️ skip.', 'Kubu lawan liat kata terlarangnya. Cuma 1 orang dari kubu lawan yang pegang tombol 🚨 BUZZ, yang lain teriakin dia kalau penjelas keceplosan!', '60 detik per giliran, gantian kubu.'],
-  say: 'Awas kata terlarang! Yang jelasin hati-hati mulutnya, kubu lawan udah siap mencet BUZZ 🚨',
+  steps: ['1 orang dari kubu yang main jadi penjelas, kata rahasia muncul di HP-nya.', 'Kubunya teriak nebak. Bener, tap BENER. Susah, tap SKIP.', 'Kubu lawan liat kata terlarangnya. Cuma 1 orang dari kubu lawan yang pegang tombol BUZZ, yang lain teriakin dia kalau penjelas keceplosan!', '60 detik per giliran, gantian kubu.'],
+  say: 'Awas kata terlarang! Yang jelasin hati-hati mulutnya, kubu lawan udah siap mencet BUZZ',
   min: 4,
   async start(C) {
     C.H.mem = { rot: { A: 0, B: 0 }, turn: 0, total: { A: 0, B: 0 } };
@@ -19,19 +19,19 @@ const g = {
   },
   host(C) {
     const st = C.stage;
-    if (st.phase === 'intro') return intro(g) + bar(btn('nextTurn', `▶️ Giliran pertama: ${teamName('A')}`, 'primary xl'));
+    if (st.phase === 'intro') return intro(g) + bar(btn('nextTurn', `Giliran pertama: ${teamName('A')}`, 'primary xl'));
     const ex = C.pl(st.explainer);
     const bz = C.pl(st.buzzer);
-    const head = `<div class="card center"><p class="teamtag t${st.team}">Giliran ${teamName(st.team)}</p><h2>${ex.av} ${esc(ex.name)} jelasin</h2>${st.buzzer ? `<p class="muted">🚨 Pemegang BUZZ: ${esc(bz.av)} ${esc(bz.name)}</p>` : ''}`;
-    if (st.phase === 'ready') return head + `<p class="muted">Nunggu ${esc(ex.name)} pencet MULAI di HP-nya...</p></div>` + bar(btn('forceGo', '▶️ Mulai dari sini'), btn('reroll', '🔄 Ganti penjelas'), btn('rebuzz', '🚨 Ganti pemegang BUZZ'));
+    const head = `<div class="card center"><p class="teamtag t${st.team}">Giliran ${teamName(st.team)}</p><h2>${esc(ex.av)} ${esc(ex.name)} jelasin</h2>${st.buzzer ? `<p class="muted">Pemegang BUZZ: ${esc(bz.av)} ${esc(bz.name)}</p>` : ''}`;
+    if (st.phase === 'ready') return head + `<p class="muted">Nunggu ${esc(ex.name)} pencet MULAI di HP-nya...</p></div>` + bar(btn('forceGo', 'Mulai dari sini'), btn('reroll', 'Ganti penjelas'), btn('rebuzz', 'Ganti pemegang BUZZ'));
     if (st.phase === 'turn') {
       const c = card(st);
-      return head + timer(st.endsAt, DUR(C)) + `<div class="secret peek"><small>Kata (hover buat intip)</small><div class="word blur">${esc(c.w)}</div></div>
-        <div class="bignum">✅ ${st.got || 0} <small style="font-size:1.2rem">🚨 ${st.buzz || 0} ⏭️ ${st.skip || 0}</small></div></div>` + bar(btn('rebuzz', '🚨 Ganti pemegang BUZZ'));
+      return head + timer(st.endsAt, DUR(C)) + `<div class="secret peek" tabindex="0"><small>Kata (arahin kursor atau tap buat intip)</small><div class="word blur">${esc(c.w)}</div></div>
+        <div class="bignum">${st.got || 0} bener</div><p>${st.buzz || 0} kena buzz, ${st.skip || 0} skip</p></div>` + bar(btn('rebuzz', 'Ganti pemegang BUZZ'));
     }
     if (st.phase === 'turnEnd') {
       return head + `<div class="bignum">+${st.pts}</div><p>buat ${teamName(st.team)}</p>${logHtml(st)}</div>` +
-        bar(btn('nextTurn', `▶️ Giliran ${teamName(st.team === 'A' ? 'B' : 'A')}`, 'primary xl'), btn('toMenu', '🏁 Udahan'));
+        bar(btn('nextTurn', `Giliran ${teamName(st.team === 'A' ? 'B' : 'A')}`, 'primary xl'), btn('toMenu', 'Udahan'));
     }
     return '';
   },
@@ -52,19 +52,19 @@ const g = {
     const mine = C.me.id === st.explainer;
     const myTeam = C.me.team === st.team;
     if (st.phase === 'ready') {
-      if (mine) return `<div class="card center"><h2>Lu yang jelasin! 🎤</h2><p>Jangan sebut kata terlarang. Kubu lawan ngawasin.</p><button class="btn primary bigbtn" data-act="go">MULAI 60 DETIK</button></div>`;
-      return `<div class="card center"><p class="teamtag t${st.team}">${teamName(st.team)}</p><h2>${ex.av} ${esc(ex.name)} siap-siap jelasin</h2><p class="muted">${myTeam ? 'Lu bagian nebak, teriak yang kenceng!' : 'Lu bagian ngawasin. Siap pencet BUZZ!'}</p></div>`;
+      if (mine) return `<div class="card center"><h2>Lu yang jelasin!</h2><p>Jangan sebut kata terlarang. Kubu lawan ngawasin.</p><button class="btn primary bigbtn" data-act="go">MULAI 60 DETIK</button></div>`;
+      return `<div class="card center"><p class="teamtag t${st.team}">${teamName(st.team)}</p><h2>${esc(ex.av)} ${esc(ex.name)} siap-siap jelasin</h2><p class="muted">${myTeam ? 'Lu bagian nebak, teriak yang kenceng!' : 'Lu bagian ngawasin. Siap pencet BUZZ!'}</p></div>`;
     }
     if (st.phase === 'turn') {
       const c = card(st);
-      const score = `<div class="center"><b style="font-size:1.6rem">✅ ${st.got || 0}</b> &nbsp; 🚨 ${st.buzz || 0}</div>`;
+      const score = `<div class="center"><b>${st.got || 0} bener</b>, ${st.buzz || 0} kena buzz</div>`;
       if (mine) return timer(st.endsAt, DUR(C)) + `<div class="secret"><small>Jelasin kata ini:</small><div class="word">${esc(c.w)}</div><small>JANGAN sebut:</small><div class="ban">${c.ban.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
-        ${score}<div class="choices two"><button class="btn primary bigbtn" data-act="ok" data-arg="${st.ci}">✅ BENER</button><button class="btn bigbtn" data-act="skip" data-arg="${st.ci}">⏭️ SKIP</button></div>`;
-      if (myTeam) return timer(st.endsAt, DUR(C)) + `<div class="card center"><div class="bigemoji">🗣️</div><h2>TEBAK!</h2><p>${ex.av} ${esc(ex.name)} lagi jelasin. Teriak jawabannya!</p></div>${score}`;
+        ${score}<div class="choices two"><button class="btn primary bigbtn" data-act="ok" data-arg="${st.ci}">BENER</button><button class="btn bigbtn" data-act="skip" data-arg="${st.ci}">SKIP</button></div>`;
+      if (myTeam) return timer(st.endsAt, DUR(C)) + `<div class="card center"><h2>TEBAK!</h2><p>${esc(ex.av)} ${esc(ex.name)} lagi jelasin. Teriak jawabannya!</p></div>${score}`;
       const isBz = C.me.id === st.buzzer;
       const bz = C.pl(st.buzzer);
       return timer(st.endsAt, DUR(C)) + `<div class="secret"><small>${esc(ex.name)} lagi jelasin:</small><div class="word">${esc(c.w)}</div><small>Kalau dia nyebut salah satu ini, BUZZ!</small><div class="ban">${c.ban.map((b) => `<span>${esc(b)}</span>`).join('')}</div></div>
-        ${score}${isBz ? `<button class="btn danger bigbtn" data-act="buzz" data-arg="${st.ci}">🚨 BUZZ!</button><p class="muted center">Lu satu-satunya pemegang BUZZ di kubu lu.</p>` : `<p class="center muted">🚨 Tombol BUZZ dipegang <b>${esc(bz.av)} ${esc(bz.name)}</b>. Teriakin dia kalau penjelas keceplosan!</p>`}`;
+        ${score}${isBz ? `<button class="btn danger bigbtn" data-act="buzz" data-arg="${st.ci}">BUZZ!</button><p class="muted center">Lu satu-satunya pemegang BUZZ di kubu lu.</p>` : `<p class="center muted">Tombol BUZZ dipegang <b>${esc(bz.av)} ${esc(bz.name)}</b>. Teriakin dia kalau penjelas keceplosan!</p>`}`;
     }
     if (st.phase === 'turnEnd') return `<div class="card center"><p class="teamtag t${st.team}">${teamName(st.team)}</p><div class="bignum">+${st.pts}</div>${logHtml(st)}</div>`;
     return wait();
@@ -85,16 +85,16 @@ const g = {
     if (st.phase === 'turn' && prev && prev.ci !== st.ci) {
       const last = (st.log || [])[(st.log || []).length - 1];
       if (!last) return;
-      if (last.r === 'ok') { sfx.good(); if (C.me && C.me.team === st.team) splash('✅', 'good'); }
-      if (last.r === 'buzz') { sfx.buzz(); splash('🚨 BUZZ', 'bad'); vibe([80, 40, 80]); }
+      if (last.r === 'ok') { sfx.good(); if (C.me && C.me.team === st.team) splash('BENER', 'good'); }
+      if (last.r === 'buzz') { sfx.buzz(); splash('BUZZ', 'bad'); vibe([80, 40, 80]); }
       if (last.r === 'skip') sfx.whoosh();
     }
   },
 };
 
 function logHtml(st) {
-  const ic = { ok: '✅', skip: '⏭️', buzz: '🚨' };
-  return `<div class="chips" style="justify-content:center;margin-top:8px">${(st.log || []).map((l) => `<span class="chip">${ic[l.r]} ${esc(l.w)}</span>`).join('')}</div>`;
+  const ic = { ok: 'bener', skip: 'skip', buzz: 'buzz' };
+  return `<div class="chips" style="justify-content:center;margin-top:8px">${(st.log || []).map((l) => `<span class="chip">${esc(l.w)}: ${ic[l.r]}</span>`).join('')}</div>`;
 }
 
 async function nextTurn(C, sameTeam) {

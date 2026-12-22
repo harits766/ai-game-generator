@@ -4,16 +4,16 @@ export const AVATARS = ['🦁', '🐯', '🐼', '🐨', '🦊', '🐸', '🐵', 
 export const GM_LINES = {
   welcome: [
     'Halo semuanya! Scan QR atau ketik kode room di HP, pilih avatar, terus kita gas!',
-    'Yang udah masuk, ramein pake tombol reaksi di bawah ya 🔥',
+    'Yang udah masuk, ramein pake tombol reaksi di bawah ya',
   ],
   menu: [
-    'Oke, lanjut apa nih? Host lagi milih game, kalian siap-siap aja 😎',
+    'Oke, lanjut apa nih? Host lagi milih game, kalian siap-siap aja',
     'Napas dulu, minum dulu. Bentar lagi ronde berikutnya!',
-    'Skor kubu masih panas nih. Yang kalah jangan baper, yang menang jangan sombong 😌',
+    'Skor kubu masih panas nih. Yang kalah jangan baper, yang menang jangan sombong',
   ],
 };
 
-// ---------------- ⚡ Kuis Kilat ----------------
+// ---------------- Kuis Kilat ----------------
 export const QUIZ = [
   { q: 'Surat pertama dalam susunan mushaf Al-Qur\'an?', o: ['Al-Baqarah', 'Al-Fatihah', 'An-Nas', 'Al-Alaq'], a: 1 },
   { q: 'Ayat Kursi ada di surat apa?', o: ['Ali Imran', 'Yasin', 'Al-Baqarah', 'Al-Kahfi'], a: 2 },
@@ -49,7 +49,7 @@ export const QUIZ = [
   { q: 'Nabi yang namanya paling sering disebut di Al-Qur\'an?', o: ['Nabi Ibrahim', 'Nabi Muhammad', 'Nabi Isa', 'Nabi Musa'], a: 3 },
 ];
 
-// ---------------- 🚫 Kata Terlarang ----------------
+// ---------------- Kata Terlarang ----------------
 export const TABU = [
   { w: 'Skripsi', ban: ['Tugas akhir', 'Dosen', 'Revisi', 'Lulus'] },
   { w: 'Sahur', ban: ['Makan', 'Puasa', 'Subuh', 'Pagi'] },
@@ -93,7 +93,7 @@ export const TABU = [
   { w: 'Kuota', ban: ['Internet', 'Data', 'Pulsa', 'Habis'] },
 ];
 
-// ---------------- 🧠 Satu Frekuensi ----------------
+// ---------------- Satu Frekuensi ----------------
 export const HERD = [
   'Sebut 1 menu sahur paling aman',
   'Sebut 1 nama sahabat Nabi',
@@ -125,7 +125,7 @@ export const HERD = [
   'Hal yang paling dikangenin dari rumah',
 ];
 
-// ---------------- 🕵️ Penyusup ----------------
+// ---------------- Penyusup ----------------
 export const UNDERCOVER = [
   ['Masjid', 'Musala'], ['Sahur', 'Sarapan'], ['Skripsi', 'Tesis'], ['Umrah', 'Haji'], ['Dosen Pembimbing', 'Dosen Penguji'],
   ['Kosan', 'Asrama'], ['Sedekah', 'Zakat'], ['Kurma', 'Kismis'], ['Tarawih', 'Tahajud'], ['Sarung', 'Celana'],
@@ -134,7 +134,7 @@ export const UNDERCOVER = [
   ['Magang', 'Kerja Part-time'], ['Takjil', 'Gorengan'], ['Mudik', 'Liburan'], ['Siwak', 'Sikat Gigi'], ['Nasi Uduk', 'Nasi Kuning'],
 ];
 
-// ---------------- 🎚️ Gelombang Pikiran ----------------
+// ---------------- Gelombang Pikiran ----------------
 export const SPECTRUM = [
   ['Hal Sepele', 'Bikin Overthinking Seminggu'], ['Dosa Kecil', 'Pahala Jariyah'], ['Makanan Sahur Buruk', 'Makanan Sahur Ideal'],
   ['Gampang Banget', 'Susah Banget'], ['Bukan Skill Penting', 'Skill Wajib Fresh Grad'], ['Kebanyakan Dipuji', 'Kurang Dihargai'],
@@ -145,7 +145,7 @@ export const SPECTRUM = [
   ['Kurang Penting Buat Nikah', 'Penting Banget Buat Nikah'],
 ];
 
-// ---------------- 🤥 Kibul (fakta asli vs karangan) ----------------
+// ---------------- Kibul (fakta asli vs karangan) ----------------
 export const KIBUL = [
   { q: 'Jantung udang letaknya di bagian ___ .', a: 'kepala' },
   { q: 'Hewan nasional Skotlandia adalah ___ .', a: 'unicorn' },
@@ -165,7 +165,7 @@ export const KIBUL = [
   { q: 'Plastik gelembung buat bungkus paket awalnya dibuat buat jadi ___ .', a: 'wallpaper', alt: ['kertas dinding', 'pelapis dinding'] },
 ];
 
-// ---------------- 😂 Adu Receh ----------------
+// ---------------- Adu Receh ----------------
 export const RECEH = [
   'Alasan paling ga masuk akal buat telat dateng:', 'Nama grup chat kita 10 tahun lagi:', 'Fitur baru yang harusnya ada di aplikasi ojol:',
   'Kalau kulkas bisa ngomong, kalimat pertamanya:', 'Menu paling aneh yang pernah ada di kafe:', 'Kata-kata motivasi paling ga memotivasi:',
@@ -177,13 +177,13 @@ export const RECEH = [
   'Nama jurus andalan lu pas dikejar deadline:', 'Alasan diet gagal di hari pertama:', 'Tulisan di belakang truk versi anak kantoran:',
 ];
 
-// ---------------- 🔎 Siapa Nih? ----------------
+// ---------------- Siapa Nih? ----------------
 export const SIAPA = [
   'Tulis 1 fakta tentang lu yang belum pernah diceritain ke kita', 'Cita-cita paling random waktu kecil', 'Kebiasaan aneh yang cuma lu yang tau',
   'Hal paling nekat yang pernah lu lakuin', 'Makanan yang orang lain suka tapi lu ga suka', 'Pengalaman paling lucu pas sekolah',
 ];
 
-// ---------------- 👉 Si Paling ----------------
+// ---------------- Si Paling ----------------
 export const SIPALING = [
   'Si paling sering bilang "otw" padahal baru bangun?', 'Si paling cocok jadi ketua RT?', 'Si paling sering ngilang dari grup tapi muncul pas ada makanan?',
   'Si paling bisa diandelin pas panik?', 'Si paling sering minjem charger?', 'Si paling lama kalau bales chat?', 'Si paling banyak foto di galeri HP?',
@@ -193,7 +193,7 @@ export const SIPALING = [
   'Si paling bakal selamat kalau kesasar di hutan?',
 ];
 
-// ---------------- 🌙 Life Update ----------------
+// ---------------- Life Update ----------------
 export const LIFE = [
   'Kalau minggu lu dirangkum jadi satu judul film, apa judulnya dan kenapa?', 'Satu hal kecil yang bikin lu senyum minggu ini?',
   'Apa satu hal tentang diri lu yang sering disalahpahami orang pas baru kenal?', 'Apa satu zona nyaman yang pengen lu dobrak tahun ini?',
@@ -204,7 +204,7 @@ export const LIFE = [
   'Apa yang lagi bikin lu semangat belakangan ini?', 'Siapa yang pengen lu ucapin makasih tapi belum sempet?',
 ];
 
-// ---------------- 🎨 Gambar Kilat ----------------
+// ---------------- Gambar Kilat ----------------
 export const GAMBAR = [
   'Payung', 'Sepeda', 'Kucing', 'Gunung', 'Rumah', 'Pohon kelapa', 'Kipas angin', 'Kacamata', 'Es krim', 'Balon', 'Ikan', 'Jam dinding', 'Gajah', 'Pesawat',
   'Matahari', 'Kereta api', 'Topi', 'Kunci', 'Pisang', 'Gitar', 'Lampu', 'Kura-kura', 'Sendok', 'Sepatu', 'Layangan', 'Mobil', 'Bakso', 'Jerapah', 'Semangka',
@@ -213,7 +213,7 @@ export const GAMBAR = [
   'Sikat gigi', 'Lilin', 'Penguin', 'Celana', 'Wortel', 'Mahkota',
 ];
 
-// ---------------- 🔢 Bingo mode kata + ✏️ Teka-Teki Silang: w = jawaban, c = petunjuk ----------------
+// ---------------- Bingo mode kata + Teka-Teki Silang: w = jawaban, c = petunjuk ----------------
 export const TTS = [
   { w: 'Merapi', c: 'Gunung api aktif di perbatasan Yogyakarta dan Jawa Tengah' }, { w: 'Rendang', c: 'Masakan daging khas Minangkabau' },
   { w: 'Komodo', c: 'Kadal terbesar di dunia' }, { w: 'Batik', c: 'Kain bermotif yang dibuat pakai canting dan malam' },
@@ -231,7 +231,7 @@ export const TTS = [
 ];
 export const BINGO = TTS.map((x) => ({ ...x }));
 
-// ---------------- 🎯 Jujur atau Berani: k = T (jujur) / D (berani) ----------------
+// ---------------- Jujur atau Berani: k = T (jujur) / D (berani) ----------------
 // Aman buat semua umur: ga ada kontak fisik, romansa, makanan aneh, atau yang bikin malu di luar ruangan ini.
 export const TOD = [
   ...['Hal paling konyol yang pernah lu lakuin karena gengsi?', 'Bohong kecil yang paling sering lu ucapin?', 'Lagu apa yang diem-diem lu suka tapi malu ngakuin?',
