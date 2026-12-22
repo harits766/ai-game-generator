@@ -237,7 +237,7 @@ def single(lines: Iterator[dict]) -> dict:
         return out
     first, *others = p["games"]
     rest = ", ".join(g["name"] for g in others)
-    reply = f"{out['reply']} Paling cocok {first['name']}: {first['why']}." + (f" Pilihan lain: {rest}." if rest else "")
+    reply = f"{out['reply']} Paling cocok {first['name']}: {first['why'].rstrip('.')}." + (f" Pilihan lain: {rest}." if rest else "")
     return {**out, "reply": reply, "proposal": {**{k: p[k] for k in FIELDS}, "kind": "room",
                                                **{k: first[k] for k in ("game_id", "name", "desc")}}}
 
