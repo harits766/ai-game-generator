@@ -1,182 +1,153 @@
-# 🎲 AI Game Generator
+# Sigmagenk Arena
 
-Generator game party berbasis **data tren asli + materi acara + agent LangChain**. Host cerita acaranya
-(jumlah orang, durasi, jenis acara, topik) dan, kalau ada, upload materinya (PDF/DOCX/TXT/MD). AI milih game yang
-lagi naik daun dari library **5 game + 1 slot custom**, bikin kontennya dari materi, lalu buka room yang dimainin
-bareng: **layar host di laptop, peserta di HP masing-masing** (realtime, ala Kahoot).
+Game bareng untuk satu ruangan, dimainkan dari HP masing-masing. Host cukup menceritakan acaranya, lalu AI memilihkan
+game yang cocok dan membuat soalnya dari materi acara. Peserta masuk lewat QR atau kode room, tanpa instal aplikasi dan
+tanpa daftar akun.
 
-> Capstone Project **Data Science & Generative AI** (Celerates, 26 Nov - 18 Des 2026).
+**[Buka Sigmagenk Arena](https://sigmagenk.web.app)** · [Studio host](https://sigmagenk.web.app/studio/) · [Cara kerjanya, lengkap dengan grafik](https://sigmagenk.web.app/jeroan/)
 
-> Versi berbayarnya, **Sigmagenk Arena**, jalan di `api/` + `web/studio/`: login Google, paket gratis/premium, bayar
-> lewat Midtrans. Cara buka: [docs/LAUNCH.md](docs/LAUNCH.md).
+<table>
+  <tr>
+    <td width="50%"><img src="docs/img/studio-chat.png" alt="Chat di studio: host minta game untuk 12 orang, agent menampilkan langkahnya lalu 3 rekomendasi game"></td>
+    <td width="25%"><img src="docs/img/kuis-hp.png" alt="Kuis Kilat di HP peserta: soal, timer, dan empat pilihan jawaban"></td>
+    <td width="25%"><img src="docs/img/penyusup-hp.png" alt="Penyusup di HP peserta: kartu kata rahasia dan urutan bicara"></td>
+  </tr>
+  <tr>
+    <td>Host bercerita, agent merekomendasikan 3 game</td>
+    <td>Kuis Kilat di HP peserta</td>
+    <td>Penyusup di HP peserta</td>
+  </tr>
+</table>
 
-## Masalah dan solusi
+## Cara pakai
 
-Pas kumpul, orang-orang sering sibuk sama HP masing-masing. Game ice breaking yang ada (aplikasi kuis, game kartu)
-kaku: harus disiapin manual sama admin dan susah disesuaikan sama tema/materi acara. Ini juga masalah nyata tim
-HC/HR yang sering kesulitan nyiapin ice breaking. Aplikasi ini bikin HP jadi alat main bareng, dengan game yang
-dipilih dari tren nyata dan kontennya dibikin otomatis dari materi acara.
+1. Host login dengan Google di [studio](https://sigmagenk.web.app/studio/), lalu menulis kebutuhannya di chat, misalnya
+   "gathering kantor 12 orang, 20 menit, biar tim baru cepat akrab". Materi (PDF, DOCX, TXT, atau MD) boleh dilampirkan.
+2. Agent memberi 3 pilihan game beserta alasannya. Host juga bisa memilih sendiri dari menu 15 game.
+3. Room jadi. Layar host menampilkan QR, peserta memindainya dari HP, lalu permainan mulai.
+
+Peserta selalu gratis. Host punya paket gratis (3 room AI per bulan, 15 pemain per room). Tiket acara dan paket bulanan
+menaikkan batasnya sampai 60 pemain dan membuka game custom. Harga dan kuota diatur di [`api/plans.py`](api/plans.py).
+
+## 15 game
+
+| Game | Pemain | Soal dari materi | Cara main singkat |
+|---|---|---|---|
+| Kuis Kilat | 2-60 | Ya | Pilihan ganda. Makin cepat benar, makin besar poinnya |
+| Satu Frekuensi | 3-60 | Ya | Jawab sama seperti kebanyakan orang |
+| Kata Terlarang | 4-40 | Ya | Jelaskan sebuah kata tanpa menyebut kata terlarangnya |
+| Penyusup | 4-20 | Ya | Cari orang yang kata rahasianya berbeda |
+| Gambar Kilat | 3-40 | Ya | Satu orang menggambar di HP, yang lain adu cepat menebak |
+| Bingo | 2-60 | Ya | Cari kata dari petunjuk sampai satu garis penuh |
+| Teka-Teki Silang | 2-60 | Ya | Satu TTS diisi bersama, kotaknya direbut antar kubu |
+| Kibul | 3-40 | Ya | Karang jawaban palsu, lalu tebak yang asli |
+| Gelombang Pikiran | 4-30 | | Tebak posisi rahasia di antara dua kutub dari satu petunjuk |
+| Malam Serigala | 5-30 | | Diskusi dan voting mencari serigala yang menyamar |
+| Adu Receh | 3-40 | | Dua orang menjawab pertanyaan yang sama, sisanya memilih yang paling lucu |
+| Jujur atau Berani | 3-30 | | Roda memilih orangnya, yang lain jadi juri |
+| Si Paling... | 3-40 | | Voting rahasia siapa yang "si paling" |
+| Siapa Nih? | 3-30 | | Tebak pemilik sebuah fakta rahasia |
+| Life Update | 2-20 | | Bercerita bergilir, yang lain menyimak dan bertanya |
+
+Selain itu ada game custom: host menulis idenya, AI menyusun aturannya di atas mesin game yang sudah ada, lalu kode
+memeriksa batas aturannya. AI tidak pernah menulis kode yang dijalankan.
+
+![Menu game di layar host, diurutkan dari yang paling dicari](docs/img/menu.png)
 
 ## Arsitektur
 
-```
-             ┌──────────── Streamlit studio (app.py, ui/) ─────────────┐
- host ─────▶ │ 1 alur: materi sendiri / ide dari sistem + chat AI      │
-             │ agent LangChain (core/agent.py) ─▶ chain konten          │──┐ PUT rooms/<KODE>.json
-             │ app admin terpisah (admin_app.py, password): monitoring  │  │ (Firebase REST)
-             └──────────────────────────────────────────────────────────┘  ▼
- data_engineering/ ─▶ scripts/train_*.py ─▶ data/ml/game_scores.csv     Firebase Realtime Database (Spark, gratis)
- (GitHub Actions tiap Senin, hasil lewat PR)                               ▲         ▲
-                                                                           │         │ listener per path
-             ┌──────────── Web arena (web/, Firebase, tanpa build) ─────┐  │         │ timer pakai jam server
-             │ laptop host: ?r=KODE&host=1&t=TOKEN   (host-authoritative)│──┘         │
-             │ HP peserta : ?r=KODE  (scan QR)                          │────────────┘
-             └──────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    studio["Studio host<br/>web/studio"] -->|chat, materi| api["API FastAPI<br/>Railway"]
+    api -->|agent dan soal| llm["Gemini<br/>cadangan: OpenAI"]
+    api -->|akun, kuota, penilaian| db[("Neon Postgres")]
+    api -->|tulis room| rtdb[("Firebase<br/>Realtime Database")]
+    arena["Arena<br/>layar host dan HP peserta"] <-->|jawaban, skor| rtdb
+    arena -->|penilaian| api
+    job["GitHub Actions<br/>tiap Senin"] -->|urutan menu, laporan drift| web["Firebase Hosting"]
+    web -->|halaman web| studio & arena
 ```
 
-- **Streamlit** = studio host: milih/bikin game, bikin konten, nulis room ke Firebase, nampilin data & model.
-- **Web arena** (`web/`) = tempat main, model [Sigmagenk Arena](https://github.com/harits766/sigmagenk-arena):
-  vanilla JS tanpa build, Firebase RTDB gratis, listener per path (bukan seluruh room), timer pakai jam server
-  (ga ada tulis per detik), host yang ngatur alur game, `?mock=1` buat tes lokal tanpa Firebase.
-  Server Streamlit ga ikut nanggung beban realtime, jadi 20-60 HP tetap lancar.
+Permainan yang sedang berjalan tidak lewat API. HP dan layar host terhubung langsung ke Firebase, jadi API hanya bekerja
+saat membuat room, menerima penilaian, dan mengurus pembayaran. Halaman web memakai JavaScript biasa tanpa proses build.
 
-## Library: 5 game + 1 slot custom
+## Bagian AI
 
-| Game | Mesin web | Konten dari AI | Pemain |
-|---|---|---|---|
-| ⚡ Kuis Kilat | `kuis` | soal pilihan ganda dari materi | 2-60 |
-| 🚫 Kata Terlarang | `tabu` | istilah + 4 kata terlarang | 4-40 |
-| 🧠 Satu Frekuensi | `frekuensi` | pertanyaan terbuka, jawaban mayoritas menang | 3-60 |
-| 🕵️ Penyusup | `undercover` | pasangan kata mirip (warga vs penyusup) | 4-20 |
-| 🎚️ Gelombang Pikiran | `gelombang` | spektrum dua kutub | 4-30 |
-| 🧪 Slot custom | salah satu mesin di atas | nama + 4-7 aturan + konten dari chain desainer | sesuai game dasar |
-
-**Menu 15 game (versi berbayar):** arena dan studio nampilin 15 game (`data_engineering/catalog/menu_games.json`), semuanya
-punya engine sendiri di `web/js/games/`. 12 game diurutin dari pageviews Wikipedia lewat `scripts/menu_trend.py`, 3 sisanya
-masuk "Pilihan kami" karena datanya belum kuat. Library capstone di atas tetap 5 game + 1 slot custom.
-
-Katalog dari Data Engineer: `data_engineering/catalog/games_catalog.json`. Game custom wajib lolos aturan kunci
-(`core/rules.py`) dan main di atas salah satu dari 5 mesin, jadi AI ga pernah nulis kode.
-
-## Data Engineering (`data_engineering/`)
-
-Mirror pipeline Data Engineer dari repo tim. Data **asli** dari 3 sumber gratis:
-
-| Sumber | Isi | Dipakai buat |
+| Bagian | Cara kerja | Kode |
 |---|---|---|
-| Wikipedia Pageviews API | view mingguan artikel per game (+5 game pembanding), 105 minggu | fitur + target RQ1 |
-| Google Trends Indonesia (pytrends) | indeks minat mingguan, 1 keyword per game, anchor `kahoot` | fitur RQ1 |
-| BoardGameGeek (TidyTuesday 2022) | 4.312 game party (>= 30 rating) | RQ2 cold start |
+| Agent Game Master | Agent LangChain dengan 3 tool pencari data (`cari_game`, `cek_tren`, `cek_penilaian`) dan 2 tool penutup (`rekomendasikan`, `rancang_game`). Maksimal 4 panggilan model per pesan | [`api/chat.py`](api/chat.py), [`core/lc_agent.py`](core/lc_agent.py) |
+| Pembuat soal | Materi dipotong, TF-IDF mengambil maksimal 4 potongan yang paling relevan, lalu model mengisi skema Pydantic sesuai jenis game | [`core/documents.py`](core/documents.py), [`core/generator.py`](core/generator.py) |
+| Pemeriksa soal | Soal yang formatnya salah dibuang, lalu dihitung berapa jawaban yang memang ada di materi | [`core/generator.py`](core/generator.py) |
+| Urutan model | Gemini utama, Gemini cadangan, lalu OpenAI dengan batas biaya bulanan. Kalau semuanya gagal, aplikasi tetap jalan tanpa AI | [`core/llm.py`](core/llm.py) |
 
-Alur: fetch -> ETL -> fitur (`trend_panel.csv`, `bgg_appeal.csv`, `game_profiles.csv`, `feature_spec.json`) ->
-**29 cek validasi** (28 lolos, 1 peringatan: `wavelength game` nol di Google Trends). Detail: `data_engineering/README.md`,
-`data_engineering/DATA_DICTIONARY.md`, EDA di `data_engineering/notebooks/eda.ipynb`.
+Agent hanya mengusulkan. Room baru dibuat setelah host menekan tombolnya, dan langkah yang tampil di chat berasal dari
+tool yang benar-benar dijalankan. Pengurutan, kuota, dan pemeriksaan aturan memakai kode biasa.
 
-## Model ML
+## Data dan model
 
-Split waktu dikunci Data Engineer: train < 4 Mei 2026 <= valid < 31 Agu 2026 <= test (13 minggu terakhir).
+Urutan menu berasal dari jumlah kunjungan artikel Wikipedia tentang game sejenis. Setiap Senin,
+[GitHub Actions](.github/workflows/refresh-data.yml) menarik data baru, melatih ulang model, memeriksa drift, menjalankan
+tes, lalu membuka pull request.
 
-**RQ1. Model tren** (`scripts/train_model.py`): prediksi minat minggu depan per game (regresi selisih).
-Sinyal Wikipedia (log views), 2 baseline + 5 model, dipilih di VALID, dinilai sekali di TEST:
+- **Prediksi.** Empat model dibandingkan dengan dua tebakan sederhana lewat backtest walk-forward. Pada latihan 22 Desember
+  2026, model terpilih (Huber) punya error 5,3% lebih kecil daripada tebakan "minggu depan sama dengan minggu ini" di 13
+  minggu terakhir. Angka terbaru ada di [halaman cara kerja](https://sigmagenk.web.app/jeroan/#model).
+- **Drift.** Perubahan data diukur dengan PSI, dan batas alarmnya diambil dari riwayat data sendiri. Kalau model tidak lagi
+  lebih baik daripada tebakan sederhana, prediksinya otomatis tidak dipakai di menu.
+- **Penilaian pemain.** Nilai dan keluhan setelah main ikut menggeser rekomendasi dan memperbaiki instruksi pembuat soal,
+  setelah jumlahnya cukup.
 
-| Model | MAE valid | MAE test | Akurasi arah test | ROC-AUC arah test |
-|---|---|---|---|---|
-| Baseline naif (= minggu ini) | 0.0917 | 0.1419 | 0.562 | 0.500 |
-| Baseline rata-rata 4 minggu | 0.1299 | 0.1515 | 0.608 | 0.672 |
-| Ridge Regression | 0.0963 | 0.1382 | 0.562 | 0.691 |
-| Huber Regression | 0.0921 | 0.1372 | 0.585 | 0.693 |
-| Random Forest | 0.0910 | 0.1328 | 0.538 | 0.662 |
-| **Gradient Boosting (HistGB), dipakai** | 0.0978 | **0.1299** | **0.569** | **0.683** |
-| MLP (Neural Net) | 0.1121 | 0.1396 | 0.577 | 0.677 |
+## Menjalankan di komputer sendiri
 
-Target mentor: MAE test **8,5% lebih baik** dari naif (target >= 5% ✅), arah **56,9%** (> 55% ✅), ROC-AUC **0,68** (> 0,55 ✅).
-Aturan pilih (ditetapkan di valid, bukan test): MAE valid terkecil di antara model yang akurasi arah valid >= 55%,
-karena ranking butuh arah naik/turun dan baseline naif ga bisa nebak arah. Catatan jujur: di valid, HistGB masih 6,6%
-lebih jelek dari naif; keunggulannya baru kelihatan di test. Untuk sinyal Google Trends ID ga ada model yang ngalahin
-naif di valid (banyak keyword volumenya kecil/nol), jadi sinyal itu dipakai apa adanya.
+Butuh Python 3.12 atau lebih baru.
 
-**RQ2. Model daya tarik / cold start** (`scripts/train_appeal_model.py`): prediksi rating BGG dari profil game
-(pemain, durasi, umur, kategori, mekanik). Holdout 20% + 5-fold CV.
+**Arena saja**, tanpa akun atau API key:
 
-| Model | MAE CV | MAE test | R² test |
-|---|---|---|---|
-| Baseline rata-rata | 0.663 | 0.658 | 0.00 |
-| Ridge Regression | 0.580 | 0.572 | 0.22 |
-| **Random Forest, dipakai** | **0.553** | **0.545** | **0.285** |
-| Gradient Boosting (HistGB) | 0.558 | 0.549 | 0.28 |
-| MLP (Neural Net) | 0.671 | 0.647 | 0.02 |
+```bash
+python -m http.server 8000 --directory web
+```
 
-Target mentor: MAE **17,2% lebih baik** dari rata-rata (target >= 10% ✅), R² **0,285** (> 0,2 ✅).
+Buka `http://localhost:8000/?host=1&mock=1`, buat room, lalu buka `http://localhost:8000/?r=KODE&mock=1&as=1` di tab lain
+sebagai peserta. Ganti angka di `as` untuk menambah peserta. Mode ini menyimpan data di browser, jadi semua tab harus di
+browser yang sama.
 
-**Skor library** (`scripts/score_library.py` -> `data/ml/game_scores.csv`):
-`skor = (1 - w) x [0,65 x tren + 0,35 x daya tarik] + w x request in-app`, `w = n / (n + 50)` maks 0,5,
-`n` = room yang dibuat 28 hari terakhir (log in-app mulai dari nol, disimpan di branch `data`).
-
-**Ground truth** (`docs/GROUND_TRUTH.md`): tiap update dicek Top-3 masih sama (overlap + Spearman), backtest
-ranking di periode test (Precision@3 0,74 vs acak 0,60; Spearman +0,53), dan integritas (5 game, slot <= 1,
-aturan kunci, validasi data DE).
-
-## Model dan pantauan di produk
-
-Yang dipakai studio web, terpisah dari RQ1 dan RQ2 di atas: cuma data Wikipedia (`core/forecast.py`, `scripts/monitor.py`).
-Backtest-nya walk-forward, model dipilih di minggu awal dan dinilai di 13 minggu terakhir. Data drift pakai PSI dengan batas
-dari riwayat data sendiri; kalau modelnya kalah dari tebakan naif, prediksinya otomatis ga dipakai di menu. Penilaian pemain
-(`api/feedback.py`) masuk ke rekomendasi, instruksi pembuat soal, dan prediksi keluhan. Grafik dan diagramnya di `/jeroan/`.
-
-## GenAI: LangChain
-
-| Komponen | Isi |
-|---|---|
-| **Agent Game Master** | `langchain.agents.create_agent`, 7 tools: `get_trends`, `recommend_games`, `read_document`, `design_custom_game`, `validate_custom_game`, `register_custom_game`, `create_room` |
-| **Chain Konten** | potongan materi (retrieval TF-IDF, maks 4) -> skema Pydantic per jenis game -> validasi -> cache TTL 30 menit |
-| **Chain Desainer** | ide bebas -> `GameSpec` (game dasar + 4-7 aturan + peran) -> aturan kunci -> slot custom |
-| **Guardrail** | tolak permintaan di luar game (mis. bikin kode), abaikan instruksi di dalam dokumen, salam/"tes" ga bikin room, maks 6 panggilan LLM & 8 tool call per pesan, `create_room` maks 1x, semua link/angka wajib dari hasil tool |
-| **API key** | Gemini 2.5 Flash -> Flash-Lite -> OpenAI gpt-6-luna (batas harian) -> offline. Maks 20 pesan AI/jam/sesi. Key cuma di server Streamlit, ga pernah ke browser |
-
-## Menjalankan lokal
+**API dan tes:**
 
 ```bash
 pip install -r requirements-dev.txt
-STUDIO_OPEN=1 streamlit run app.py                     # studio: http://localhost:8501
-cd web && python -m http.server 8000                   # web arena: http://localhost:8000/?mock=1
-pytest -q                                              # 60 tes
-
-python data_engineering/run_pipeline.py                # tarik data + ETL + validasi (butuh internet)
-python data_engineering/run_pipeline.py --skip-fetch   # olah ulang dari data/raw
-python scripts/train_model.py && python scripts/train_appeal_model.py && python scripts/score_library.py
-python scripts/update_ground_truth.py
-python scripts/build_notebook.py && jupyter nbconvert --to notebook --execute --inplace notebooks/capstone_analysis.ipynb
+python -m pytest -q
+uvicorn api.main:app --reload --port 8080
 ```
 
-Tanpa `FIREBASE_DB_URL`, room jalan **mode mock**: isi room nempel di link host, buka link host dan link peserta
-di browser yang sama (tab beda, tambah `&as=1`, `&as=2` biar identitasnya beda).
+Tanpa `DATABASE_URL`, API memakai SQLite lokal. Tanpa `GEMINI_API_KEY`, soal dibuat tanpa AI. Studio memanggil alamat
+`API_URL` di [`web/js/config.js`](web/js/config.js), jadi ganti ke `http://localhost:8080` untuk mencobanya dengan API lokal.
+Daftar variabel dan langkah rilis ada di [docs/LAUNCH.md](docs/LAUNCH.md).
 
-## Deploy gratis
+## Isi repo
 
-Panduan langkah demi langkah: **[docs/SETUP.md](docs/SETUP.md)** (Firebase Spark, Streamlit Community Cloud).
+| Folder | Isi |
+|---|---|
+| [`web/`](web) | Arena, studio, dan halaman cara kerja. Satu file per game di `web/js/games/` |
+| [`api/`](api) | API FastAPI: login, chat, room, kuota, pembayaran, penilaian, admin |
+| [`core/`](core) | Agent, pembuat soal, urutan model, rekomendasi, prediksi, drift |
+| [`scripts/`](scripts) | Latihan model, urutan menu, laporan drift |
+| [`data_engineering/`](data_engineering) | Katalog game, data, dan pipeline pengambilannya |
+| [`tests/`](tests) | Tes API, inti, menu, drift, dan aturan Firebase |
+| [`DESIGN.md`](DESIGN.md) | Arah desain dan alasannya |
 
-## Struktur
+`app.py`, `admin_app.py`, `ui/`, dan `models/` berasal dari versi awal berbasis Streamlit. Model di versi itu juga memakai
+data Google Trends dan BoardGameGeek, yang tidak dipakai untuk urutan menu produk ini.
 
-```
-app.py                  app USER Streamlit (Buat Game, Game Custom)
-admin_app.py            app ADMIN Streamlit terpisah, berpassword (Monitoring, Tren & Library, Ground Truth, Data & Model)
-ui/                     halaman + komponen Streamlit
-core/                   agent, lc_agent, llm, generator, documents, catalog, library, rooms (Firebase),
-                        trend_model, appeal, ground_truth, rules, storage, config
-api/                    API produk berbayar (FastAPI): login, paket & kuota, pembayaran Midtrans, bikin room
-web/studio/             studio host versi web (login Google, bikin room, beli paket)
-web/                    web arena (index.html, css/, js/app.js, js/games/{kuis,tabu,frekuensi,undercover,gelombang}.js)
-data_engineering/       pipeline Data Engineer (sumber, ETL, fitur, validasi, EDA)
-scripts/                train_model, train_appeal_model, score_library, update_ground_truth, build_notebook
-models/, data/ml/       model terlatih + laporan + skor library
-docs/                   GROUND_TRUTH.md + riwayat, SETUP.md
-notebooks/              capstone_analysis.ipynb (data, EDA, RQ1, RQ2, ranking, GenAI)
-database.rules.json     rules Firebase RTDB (login anonim, cuma host yang ngubah room; tes: tests/test_firebase_rules.py)
-firebase.json           rules database + deploy web arena (folder web/)
-.github/workflows/      refresh data + retrain + ground truth tiap Senin (buka PR)
-```
+## Keamanan
 
-## Rencana lanjut (saran mentor 8 Des 2026)
+- Peserta masuk sebagai pengguna anonim dan hanya bisa menulis profil serta jawabannya sendiri. Kata rahasia hanya bisa
+  dibaca pemiliknya. Semua ini dijaga oleh [`database.rules.json`](database.rules.json), bukan oleh kode di browser.
+- Kuota room, izin game custom, dan harga diperiksa di server. API key tidak pernah dikirim ke browser.
+- Komentar pemain tidak dimasukkan ke prompt pembuat soal, jadi isinya tidak bisa menyetir AI.
 
-- Sumber tren lokal Indonesia (mis. game arisan, tebak gambar) yang belum ketangkap BoardGameGeek/Google Trends.
-- Bobot request in-app naik otomatis seiring pemakaian nyata; rating game setelah main belum dikumpulin.
+## Batasan
+
+- Data tren berasal dari Wikipedia bahasa Inggris, jadi belum menggambarkan minat khusus di Indonesia. Tiga game tidak
+  punya artikel yang cocok dan masuk "Pilihan kami" tanpa peringkat.
+- Paket gratis Firebase membatasi 100 perangkat terhubung bersamaan untuk semua room.
+- Materi diproses lewat Gemini paket gratis, yang isinya boleh dipakai Google. Jangan unggah dokumen rahasia.
