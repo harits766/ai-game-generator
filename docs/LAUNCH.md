@@ -45,7 +45,7 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"ok":true}`.
 
 ## 4. Nyalain studio
-Isi `API_URL` dan `SUPPORT_CONTACT` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
+Isi `API_URL` dan `SUPPORT_WA` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
 
 ## 5. QRIS manual
 Login di studio pakai akun yang ada di `ADMIN_EMAILS`, klik **Admin**, terus upload gambar QRIS merchant. Begitu
@@ -65,7 +65,7 @@ disetujui, ganti `MIDTRANS_SERVER_KEY` ke key Production dan `MIDTRANS_PRODUCTIO
 yang sama di dashboard Production.
 
 Sebelum terima uang beneran:
-- Isi `SUPPORT_CONTACT` di `web/js/config.js`. Pembeli harus bisa ngehubungin lu.
+- Pastiin `SUPPORT_WA` di `web/js/config.js` nomor yang aktif. Pembeli harus bisa ngehubungin lu.
 - Tutup studio Streamlit (`app.py`) buat umum. Di sana semua fitur masih gratis tanpa login.
 - Baca lagi `web/syarat.html`, itu janji lu ke pembeli (terutama bagian refund).
 

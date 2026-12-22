@@ -32,6 +32,6 @@
 .row > .btn.del { flex: none; }
 .studio a.btn { text-decoration: none; color: var(--tx); }
 .studio a.btn.primary { color: #fff; }
-.qris { display: block; width: min(320px, 100%); margin: 12px auto; background: #fff; border-radius: 14px; }
+.qris { display: block; width: min(420px, 100%); margin: 12px auto; background: #fff; border-radius: 14px; }
 .check { display: grid; grid-template-columns: 1fr minmax(120px, 220px); gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .check img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }

@@ -38,8 +38,8 @@
     <p id="contact"></p>
   </div>
   <script type="module">
-    import { SUPPORT_CONTACT } from './js/config.js';
-    document.getElementById('contact').textContent = SUPPORT_CONTACT || 'Kontak menyusul sebelum pembayaran dibuka.';
+    import { SUPPORT_WA } from './js/config.js';
+    document.getElementById('contact').innerHTML = `WhatsApp: <a href="https://wa.me/${SUPPORT_WA}">0${SUPPORT_WA.slice(2)}</a>`;
   </script>
 </body>
 </html>

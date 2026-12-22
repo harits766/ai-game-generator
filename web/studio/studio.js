@@ -1,6 +1,6 @@
 // Studio host: login, pilih game, bikin room AI, beli paket. Semua aturan paket & harga ada di server (api/);
 // halaman ini cuma nampilin dan ngirim permintaan.
-import { FIREBASE_CONFIG, API_URL, LOGIN_PROVIDERS, SUPPORT_CONTACT } from '../js/config.js';
+import { FIREBASE_CONFIG, API_URL, LOGIN_PROVIDERS, SUPPORT_WA } from '../js/config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = (id) => document.getElementById(id);
@@ -134,7 +134,7 @@ function payHtml() {
     <div class="row"><button type="button" class="btn sm" data-act="copyAmount" data-arg="${o.amount}">Salin nominal</button></div>
     <label for="f-proof">Screenshot bukti bayar</label><input id="f-proof" name="proof" type="file" accept="image/*" required>
     <button class="btn gold xl">Kirim bukti bayar</button>
-    <p class="muted">Pembayaran dicek manual, jadi paketnya ga langsung aktif. Bayar jangan mepet jam acara ya.${SUPPORT_CONTACT ? ` Ada masalah? Hubungi ${esc(SUPPORT_CONTACT)}.` : ''}</p>
+    <p class="muted">Pembayaran dicek manual, jadi paketnya ga langsung aktif. Bayar jangan mepet jam acara ya. Ada masalah? <a href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('Halo, mau tanya soal pesanan ' + o.id)}" target="_blank" rel="noopener">Chat WhatsApp</a>.</p>
     <button type="button" class="btn sm" data-act="closePay">Nanti aja</button>
   </form>`;
 }
