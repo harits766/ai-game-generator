@@ -140,7 +140,7 @@ class Tools:
         need = {"players": {"type": "integer", "description": "jumlah pemain, kalau host nyebut"},
                 "duration_min": {"type": "integer", "description": "durasi dalam menit, kalau host nyebut"},
                 "event_type": {"type": "string", "enum": EVENT_TYPES, "description": "jenis acara, kalau host nyebut"},
-                "topic": {"type": "string", "description": "topik materi, kalau host nyebut, maks 80 karakter"}}
+                "topic": {"type": "string", "description": "bahan soalnya tentang apa, mis. keamanan data. Tujuan acara atau suasana bukan topik. Maks 80 karakter"}}
         reply = {"type": "string", "description": "jawaban ke host, 1-2 kalimat, tanpa ngulang daftar gamenya"}
         pick = {"type": "object", "required": ["game_id", "alasan"], "properties": {
             "game_id": {"type": "string", "description": "game_id dari cari_game"}, "alasan": {"type": "string"}}}

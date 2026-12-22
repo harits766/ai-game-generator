@@ -372,7 +372,7 @@ const forms = {
     chat.push({ role: 'user', content: message });
     draft = ''; thinking = [];
     render();
-    toView('f-chat', 'nearest');
+    toLast();
     let r;
     try {
       const messages = chat.slice(-10).map((m) => ({ role: m.role, content: m.content + (m.proposal?.games ? ` [usulan: ${m.proposal.games.map((g) => g.name).join(', ')}]` : '') }));
@@ -387,11 +387,13 @@ const forms = {
     } catch (e) { chat.pop(); draft = message; throw e; } finally {
       thinking = null;
       render();
-      if (r) setTimeout(() => [...document.querySelectorAll('.msg.user')].at(-1)?.scrollIntoView({ behavior: 'smooth' }), 0);
+      if (r) toLast();
     }
   },
 };
 
+// Pesan terakhir host ditaruh di atas layar, jadi langkah agent dan usulannya kelihatan.
+const toLast = () => setTimeout(() => [...document.querySelectorAll('.msg.user')].at(-1)?.scrollIntoView({ behavior: 'smooth' }), 0);
 const toView = (id, block = 'start') => setTimeout(() => $(id)?.scrollIntoView({ behavior: 'smooth', block }), 0);
 
 const acts = {
