@@ -1,0 +1,287 @@
+{
+ "note": "15 game di menu arena & studio. 5 game pertama detailnya di games_catalog.json. wiki = artikel Wikipedia game sejenis buat urutan trend (null = tampil di 'Pilihan kami').",
+ "games": [
+  {
+   "game_id": "kuis_kilat",
+   "wiki": [
+    "en:Kahoot!"
+   ]
+  },
+  {
+   "game_id": "tabu_kilat",
+   "wiki": [
+    "en:Taboo_(game)"
+   ]
+  },
+  {
+   "game_id": "satu_frekuensi",
+   "wiki": [
+    "en:Family_Feud"
+   ]
+  },
+  {
+   "game_id": "undercover",
+   "wiki": [
+    "en:Mafia_(party_game)",
+    "en:Werewolf_(social_deduction_game)",
+    "en:Spyfall"
+   ]
+  },
+  {
+   "game_id": "gelombang_pikiran",
+   "wiki": [
+    "en:Wavelength_(game)"
+   ]
+  },
+  {
+   "game_id": "werewolf",
+   "name": "Malam Serigala",
+   "engine": "werewolf",
+   "emoji": "🐺",
+   "content": null,
+   "description": "Serigala nyamar jadi warga. Diskusi dan voting buat ngusir mereka sebelum desanya habis.",
+   "players_min": 5,
+   "players_max": 30,
+   "players_ideal_min": 7,
+   "players_ideal_max": 20,
+   "duration_min": 20,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 1,
+   "wiki": [
+    "en:Mafia_(party_game)",
+    "en:Werewolf_(social_deduction_game)"
+   ],
+   "event_prior": {
+    "komunitas": 1.4,
+    "keluarga": 1.1,
+    "kantor": 1.1,
+    "kajian": 0.7,
+    "seminar": 0.6,
+    "sosialisasi desa": 0.6
+   }
+  },
+  {
+   "game_id": "tebak_gambar",
+   "name": "Gambar Kilat",
+   "engine": "gambar",
+   "emoji": "🎨",
+   "content": "gambar",
+   "description": "Satu orang gambar di HP, yang lain adu cepet nebak.",
+   "players_min": 3,
+   "players_max": 40,
+   "players_ideal_min": 4,
+   "players_ideal_max": 20,
+   "duration_min": 12,
+   "customizable_from_material": true,
+   "team_based": false,
+   "conversation_depth": 0,
+   "wiki": [
+    "en:Pictionary"
+   ],
+   "event_prior": {
+    "keluarga": 1.4,
+    "kelas/sekolah": 1.2,
+    "komunitas": 1.2,
+    "kantor": 1.2
+   }
+  },
+  {
+   "game_id": "bingo",
+   "name": "Bingo",
+   "engine": "bingo",
+   "emoji": "🔢",
+   "content": "bingo",
+   "description": "Tiap HP dapet kartu beda. Cari kata dari petunjuknya, penuhin satu garis, terus pencet BINGO!",
+   "players_min": 2,
+   "players_max": 60,
+   "players_ideal_min": 6,
+   "players_ideal_max": 60,
+   "duration_min": 10,
+   "customizable_from_material": true,
+   "team_based": false,
+   "conversation_depth": 0,
+   "wiki": [
+    "en:Bingo_(American_version)"
+   ],
+   "event_prior": {
+    "keluarga": 1.3,
+    "seminar": 1.2,
+    "sosialisasi desa": 1.3,
+    "kelas/sekolah": 1.2
+   }
+  },
+  {
+   "game_id": "teka_teki_silang",
+   "name": "Teka-Teki Silang",
+   "engine": "tts",
+   "emoji": "✏️",
+   "content": "tts",
+   "description": "Satu TTS dikeroyok bareng, siapa cepet kotaknya jadi milik kubunya.",
+   "players_min": 2,
+   "players_max": 60,
+   "players_ideal_min": 4,
+   "players_ideal_max": 30,
+   "duration_min": 8,
+   "customizable_from_material": true,
+   "team_based": true,
+   "conversation_depth": 0,
+   "wiki": [
+    "en:Crossword"
+   ],
+   "event_prior": {
+    "kelas/sekolah": 1.4,
+    "kajian": 1.3,
+    "seminar": 1.2,
+    "sosialisasi desa": 1.1
+   }
+  },
+  {
+   "game_id": "truth_or_dare",
+   "name": "Jujur atau Berani",
+   "engine": "tod",
+   "emoji": "🎯",
+   "content": "tod",
+   "description": "Roda milih orangnya, dia milih jujur atau tantangan, yang lain jadi juri.",
+   "players_min": 3,
+   "players_max": 30,
+   "players_ideal_min": 4,
+   "players_ideal_max": 15,
+   "duration_min": 15,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 1,
+   "wiki": [
+    "en:Truth_or_dare%3F"
+   ],
+   "event_prior": {
+    "komunitas": 1.3,
+    "keluarga": 1.2,
+    "kajian": 0.7,
+    "seminar": 0.6,
+    "sosialisasi desa": 0.6
+   }
+  },
+  {
+   "game_id": "kibul",
+   "name": "Kibul",
+   "engine": "kibul",
+   "emoji": "🤥",
+   "content": "kibul",
+   "description": "Karang jawaban palsu buat fakta aneh. Tipu temen, tebak yang asli!",
+   "players_min": 3,
+   "players_max": 40,
+   "players_ideal_min": 4,
+   "players_ideal_max": 20,
+   "duration_min": 12,
+   "customizable_from_material": true,
+   "team_based": false,
+   "conversation_depth": 0,
+   "wiki": [
+    "en:Balderdash"
+   ],
+   "event_prior": {
+    "kelas/sekolah": 1.2,
+    "kajian": 1.1,
+    "kantor": 1.2,
+    "komunitas": 1.2
+   }
+  },
+  {
+   "game_id": "adu_receh",
+   "name": "Adu Receh",
+   "engine": "receh",
+   "emoji": "😂",
+   "content": "receh",
+   "description": "Dua orang jawab pertanyaan yang sama, semua vote yang paling lucu.",
+   "players_min": 3,
+   "players_max": 40,
+   "players_ideal_min": 6,
+   "players_ideal_max": 24,
+   "duration_min": 12,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 0,
+   "wiki": [
+    "en:Cards_Against_Humanity"
+   ],
+   "event_prior": {
+    "kantor": 1.3,
+    "komunitas": 1.3,
+    "keluarga": 1.2,
+    "kajian": 0.8,
+    "seminar": 0.7
+   }
+  },
+  {
+   "game_id": "si_paling",
+   "name": "Si Paling...",
+   "engine": "sipaling",
+   "emoji": "👉",
+   "content": "sipaling",
+   "description": "Vote rahasia siapa \"si paling...\". Yang kepilih wajib klarifikasi!",
+   "players_min": 3,
+   "players_max": 40,
+   "players_ideal_min": 5,
+   "players_ideal_max": 20,
+   "duration_min": 8,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 0,
+   "wiki": null,
+   "event_prior": {
+    "komunitas": 1.3,
+    "kantor": 1.2,
+    "seminar": 0.6,
+    "sosialisasi desa": 0.6
+   }
+  },
+  {
+   "game_id": "siapa_nih",
+   "name": "Siapa Nih?",
+   "engine": "siapa",
+   "emoji": "🔎",
+   "content": "siapa",
+   "description": "Semua nulis fakta rahasia soal dirinya, yang lain nebak itu punya siapa.",
+   "players_min": 3,
+   "players_max": 30,
+   "players_ideal_min": 5,
+   "players_ideal_max": 15,
+   "duration_min": 12,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 1,
+   "wiki": null,
+   "event_prior": {
+    "kantor": 1.3,
+    "komunitas": 1.3,
+    "seminar": 0.7,
+    "sosialisasi desa": 0.6
+   }
+  },
+  {
+   "game_id": "life_update",
+   "name": "Life Update",
+   "engine": "life",
+   "emoji": "🌙",
+   "content": "life",
+   "description": "Deep talk bergilir: satu cerita, yang lain nyimak, nanya, dan ngasih dukungan.",
+   "players_min": 2,
+   "players_max": 20,
+   "players_ideal_min": 4,
+   "players_ideal_max": 12,
+   "duration_min": 20,
+   "customizable_from_material": false,
+   "team_based": false,
+   "conversation_depth": 2,
+   "wiki": null,
+   "event_prior": {
+    "kajian": 1.2,
+    "komunitas": 1.2,
+    "keluarga": 1.2,
+    "seminar": 0.5,
+    "sosialisasi desa": 0.5
+   }
+  }
+ ]
+}

@@ -25,6 +25,7 @@ RUNTIME_REQUESTS = RUNTIME_DIR / "requests_runtime.csv"
 MODEL_PATH = MODELS_DIR / "trend_model.joblib"
 MODEL_REPORT = MODELS_DIR / "model_report.json"
 GAME_SCORES = DATA_DIR / "ml" / "game_scores.csv"
+MENU_TREND = DATA_DIR / "ml" / "menu_trend.json"     # urutan menu 15 game (scripts/menu_trend.py)
 
 # ---------------------------------------------------------------------------
 # Library

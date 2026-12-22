@@ -2,10 +2,15 @@
 
 Output selalu list item dengan skema persis seperti bank soal di web arena (web/js/data.js):
   quiz       {"q", "o": [4 opsi], "a": idx}          -> Kuis Kilat
-  tabu       {"w", "ban": [4 kata terlarang]}         -> Tabu Kilat
+  tabu       {"w", "ban": [4 kata terlarang]}         -> Kata Terlarang
   herd       {"q"}                                     -> Satu Frekuensi (pertanyaan terbuka)
-  undercover {"w", "u"}  (kata warga, kata penyusup)   -> Undercover
+  undercover {"w", "u"}  (kata warga, kata penyusup)   -> Penyusup
   spectrum   {"l", "r"}  (kutub kiri, kutub kanan)     -> Gelombang Pikiran
+  kibul      {"q" dengan ___, "a", "alt"}              -> Kibul
+  receh, sipaling, siapa, life  {"q"}                  -> Adu Receh, Si Paling, Siapa Nih, Life Update
+  gambar     {"w"}                                     -> Gambar Kilat
+  bingo, tts {"w", "c"}  (kata, petunjuk)              -> Bingo, Teka-Teki Silang
+  tod        {"k": "T"/"D", "q"}                       -> Jujur atau Berani
 """
 from __future__ import annotations
 
@@ -52,7 +57,34 @@ class SpectrumItem(BaseModel):
     right: str = Field(description="kutub kanan spektrum (kebalikan kiri), 1-4 kata")
 
 
-SCHEMAS = {"quiz": QuizItem, "tabu": TabuItem, "herd": HerdItem, "undercover": UndercoverItem,
+class KibulItem(BaseModel):
+    q: str = Field(description="kalimat fakta dengan SATU bagian kosong ditulis ___ , maks 140 karakter")
+    answer: str = Field(description="isi bagian kosong yang benar, 1-4 kata")
+    alternatives: list[str] = Field(description="penulisan lain yang juga benar, boleh kosong")
+
+
+class LineItem(BaseModel):
+    q: str = Field(description="satu pertanyaan/kalimat singkat, maks 120 karakter")
+
+
+class DrawItem(BaseModel):
+    word: str = Field(description="benda/hal konkret yang bisa digambar tanpa tulisan, 1-2 kata")
+
+
+class ClueItem(BaseModel):
+    word: str = Field(description="kata jawaban")
+    clue: str = Field(description="petunjuk singkat, maks 90 karakter, TIDAK menyebut kata jawabannya")
+
+
+class TodItem(BaseModel):
+    kind: str = Field(description="'T' untuk truth (pertanyaan jujur) atau 'D' untuk dare (tantangan)")
+    q: str = Field(description="isi pertanyaan/tantangan, maks 120 karakter")
+
+
+UNIQUE_WORDS = ("bingo", "tts", "gambar")      # kata yang sama ga boleh muncul 2x di 1 room
+
+SCHEMAS = {"kibul": KibulItem, "receh": LineItem, "sipaling": LineItem, "siapa": LineItem, "life": LineItem,
+           "gambar": DrawItem, "bingo": ClueItem, "tts": ClueItem, "tod": TodItem, "quiz": QuizItem, "tabu": TabuItem, "herd": HerdItem, "undercover": UndercoverItem,
            "spectrum": SpectrumItem}
 INSTRUCT = {
     "quiz": "Soal pilihan ganda yang jawabannya ADA di materi. Opsi salah harus masuk akal.",
@@ -60,6 +92,18 @@ INSTRUCT = {
     "herd": "Pertanyaan terbuka ringan seputar topik yang jawabannya bisa sama-sama ditebak banyak orang "
             "(tidak ada jawaban benar/salah). Contoh: 'Sebut 1 hal yang paling identik dengan ...'.",
     "undercover": "Pasangan istilah dari materi yang MIRIP tapi beda (satu kategori), cocok untuk game penyusup.",
+    "kibul": "Fakta mengejutkan dari materi dengan satu bagian kosong (___) yang gampang dikarang jawaban palsunya.",
+    "receh": "Pancingan jawaban lucu seputar topik, diakhiri titik dua. Contoh: 'Alasan paling ga masuk akal buat telat:'.",
+    "sipaling": "Pertanyaan 'Si paling ...?' yang ringan dan ramah seputar topik, untuk memilih salah satu teman. Jangan "
+                "menyinggung fisik, kemampuan ekonomi, agama, atau hubungan pribadi.",
+    "siapa": "Ajakan menulis 1 fakta ringan tentang diri sendiri seputar topik, untuk ditebak punya siapa. Jangan meminta "
+             "hal sensitif (kesehatan, uang, agama, hubungan).",
+    "life": "Pertanyaan reflektif yang hangat seputar topik untuk diceritakan bergiliran. Terbuka, tidak menghakimi.",
+    "gambar": "Benda atau hal konkret terkait topik yang bisa digambar orang awam dalam 1 menit. Hindari istilah abstrak.",
+    "bingo": "Istilah penting dari materi (1-3 kata, maks 20 karakter) + petunjuknya. Semua kata harus berbeda.",
+    "tts": "SATU kata dari materi (3-10 huruf, tanpa spasi, angka, atau tanda baca) + petunjuknya. Semua kata harus berbeda.",
+    "tod": "Campuran seimbang pertanyaan jujur (T) dan tantangan (D) seputar topik. Aman untuk semua umur: tanpa kontak fisik, "
+           "romansa, makanan, bahaya, atau hal yang mempermalukan.",
     "spectrum": "Spektrum dua kutub yang berlawanan terkait topik, untuk menilai sesuatu dari kiri ke kanan.",
 }
 
@@ -173,6 +217,28 @@ def _clean_item(kind: str, it: dict) -> dict | None:
             left, right = _short(it.get("left") or it.get("l"), 40), _short(it.get("right") or it.get("r"), 40)
             if left and right and left.lower() != right.lower():
                 return {"l": left, "r": right}
+        elif kind in ("receh", "sipaling", "siapa", "life"):
+            q = _short(it.get("q"), 140)
+            if q:
+                return {"q": q}
+        elif kind == "kibul":
+            q = re.sub(r"_{2,}", "___", _short(it.get("q"), 180))
+            a = _short(it.get("answer") or it.get("a"), 40)
+            if q.count("___") == 1 and a and a.lower() not in q.lower():
+                return {"q": q, "a": a, "alt": [_short(x, 40) for x in it.get("alternatives") or it.get("alt") or [] if _short(x, 40)][:4]}
+        elif kind == "gambar":
+            w = _short(it.get("word") or it.get("w"), 30)
+            if w:
+                return {"w": w}
+        elif kind in ("bingo", "tts"):
+            w, c = _short(it.get("word") or it.get("w"), 40), _short(it.get("clue") or it.get("c"), 140)
+            fits = re.fullmatch(r"[A-Za-z]{3,12}", w) if kind == "tts" else 2 <= len(w) <= 22
+            if fits and c and w.lower() not in c.lower():
+                return {"w": w[0].upper() + w[1:], "c": c}
+        elif kind == "tod":
+            k, q = str(it.get("kind") or it.get("k") or "").strip().upper()[:1], _short(it.get("q"), 140)
+            if k in ("T", "D") and q:
+                return {"k": k, "q": q}
     except (TypeError, ValueError):
         return None
     return None
@@ -181,7 +247,7 @@ def _clean_item(kind: str, it: dict) -> dict | None:
 def _dedupe(items: list[dict]) -> list[dict]:
     seen, out = set(), []
     for it in items:
-        k = json.dumps(it, sort_keys=True).lower()
+        k = it["w"].lower() if set(it) in ({"w"}, {"w", "c"}) else json.dumps(it, sort_keys=True).lower()
         if k not in seen:
             seen.add(k)
             out.append(it)
@@ -198,6 +264,20 @@ HERD_T = ["Sebut 1 kata yang paling nyambung sama '{k}'", "Sebut 1 hal yang lang
 SPECTRUM_T = [("Ga penting", "Penting banget"), ("Gampang dipraktikin", "Susah dipraktikin"),
               ("Jarang ketemu", "Tiap hari ketemu"), ("Membosankan", "Seru banget"), ("Teori doang", "Praktik banget"),
               ("Buat pemula", "Buat ahli"), ("Ga ngaruh", "Ngaruh banget ke hidup"), ("Kuno", "Kekinian")]
+
+
+OPEN_T = {
+    "receh": ["Slogan paling jujur soal {k}:", "Alasan paling ga masuk akal buat ngehindarin {k}:", "Judul film tentang {k}:",
+              "Kalau {k} bisa ngomong, kalimat pertamanya:", "Nama grup chat buat pecinta {k}:", "Iklan paling gagal soal {k}:"],
+    "sipaling": ["Si paling semangat kalau ngomongin {k}?", "Si paling jago ngejelasin {k}?", "Si paling pura-pura ngerti {k}?",
+                 "Si paling cocok jadi duta {k}?"],
+    "siapa": ["Tulis 1 pengalaman lu soal {k}", "Hal pertama yang lu pikirin soal {k}", "Pendapat jujur lu soal {k}"],
+    "life": ["Pengalaman apa soal {k} yang paling ngubah cara pikir lu?", "Apa hal tentang {k} yang pengen lu coba tahun ini?",
+             "Siapa yang paling banyak ngajarin lu soal {k}?", "Kapan terakhir {k} bikin lu bangga?"],
+}
+TOD_T = [("T", "Jujur, seberapa ngerti lu soal {k}?"), ("D", "Jelasin {k} dalam 20 detik pakai gaya komentator bola."),
+         ("T", "Kesalahan apa yang pernah lu bikin soal {k}?"), ("D", "Bikin pantun tentang {k}."),
+         ("T", "Siapa di sini yang paling jago soal {k}?"), ("D", "Peragain {k} tanpa suara sampai ketebak.")]
 
 
 def offline_items(doc: Document, kind: str, n: int, seed: str = "x", avoid: list[dict] | None = None) -> list[dict]:
@@ -259,10 +339,29 @@ def offline_items(doc: Document, kind: str, n: int, seed: str = "x", avoid: list
         rnd.shuffle(ks)
         for i, (l, r) in enumerate(SPECTRUM_T):
             out.append({"l": f"{l} ({ks[i % len(ks)]})", "r": r})
+    elif kind in ("kibul", "bingo", "tts"):
+        for k in kws:
+            s = next((s for s in sents if re.search(rf"\b{re.escape(k)}\b", s, re.I)), "")
+            blank = re.sub(rf"\b{re.escape(k)}\b", "___", s, flags=re.I)
+            if kind == "kibul":
+                blank = re.sub(rf"\b{re.escape(k)}\b", "___", s, count=1, flags=re.I)
+            item = _clean_item(kind, {"q": blank, "a": k, "w": k, "c": blank}) if blank else None
+            if item:
+                out.append(item)
+    elif kind == "gambar":
+        out = [{"w": k.title()} for k in kws]
+    elif kind in OPEN_T:
+        out = [{"q": OPEN_T[kind][i % len(OPEN_T[kind])].format(k=k)} for i, k in enumerate(kws)]
+    elif kind == "tod":
+        out = [{"k": TOD_T[i % len(TOD_T)][0], "q": TOD_T[i % len(TOD_T)][1].format(k=k)} for i, k in enumerate(kws)]
     avoid_keys = {json.dumps(a, sort_keys=True).lower() for a in (avoid or [])}
     out = [o for o in _dedupe(out) if json.dumps(o, sort_keys=True).lower() not in avoid_keys]
-    rnd.shuffle(out)
-    while out and len(out) < n:
+    if kind in UNIQUE_WORDS:
+        used = {a["w"].lower() for a in (avoid or [])}
+        out = [o for o in out if o["w"].lower() not in used]
+    if kind != "tod":                # truth & dare selang-seling, jangan diacak biar dua-duanya kebagian
+        rnd.shuffle(out)
+    while out and len(out) < n and kind not in UNIQUE_WORDS:
         out.append(dict(rnd.choice(out)))
     return out[:n]
 

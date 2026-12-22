@@ -391,5 +391,17 @@ def test_qris_delete_account(shop):
 def test_commercial_scores_use_wikipedia_only(env):
     ml = library.ml_scores()
     assert not [c for c in ml.columns if "appeal" in c or "gtrends" in c]
+
+
+# ------------------------------------------------------------------ menu 15 game
+def test_recommend_offers_menu_games(env):
     recs = env.post("/api/recommend", headers=h(), json={"players": 12}).json()["games"]
-    assert len(recs) == 5
+    assert len(recs) == 15 and all(r["reasons"] for r in recs)
+    few = {r["id"] for r in env.post("/api/recommend", headers=h(), json={"players": 2}).json()["games"]}
+    assert "werewolf" not in few and "bingo" in few
+
+
+def test_game_without_content_is_free(env):
+    r = room(env, game_id="werewolf")
+    assert r.status_code == 200 and r.json()["items"] == 0
+    assert me(env)["plan"]["left"] == 3

@@ -7,11 +7,11 @@ const DUR = (C) => dur(C, 'tabu', 'turn', 60);
 const card = (st) => TABU[st.deck[st.ci % st.deck.length]];
 
 const g = {
-  id: 'tabu', name: 'Tabu Kilat', emoji: '🚫', group: 'battle',
+  id: 'tabu', name: 'Kata Terlarang', emoji: '🚫', group: 'battle',
   timers: [{ k: 'turn', label: 'Waktu per giliran', def: 60 }],
   blurb: 'Jelasin kata tanpa nyebut kata terlarang. Kubu lawan pegang tombol BUZZ!',
   steps: ['1 orang dari kubu yang main jadi penjelas, kata rahasia muncul di HP-nya.', 'Kubunya teriak nebak. Bener = tap ✅, susah = ⏭️ skip.', 'Kubu lawan liat kata terlarangnya. Cuma 1 orang dari kubu lawan yang pegang tombol 🚨 BUZZ, yang lain teriakin dia kalau penjelas keceplosan!', '60 detik per giliran, gantian kubu.'],
-  say: 'Tabu Kilat! Yang jelasin hati-hati mulutnya, kubu lawan udah siap mencet BUZZ 🚨',
+  say: 'Awas kata terlarang! Yang jelasin hati-hati mulutnya, kubu lawan udah siap mencet BUZZ 🚨',
   min: 4,
   async start(C) {
     C.H.mem = { rot: { A: 0, B: 0 }, turn: 0, total: { A: 0, B: 0 } };

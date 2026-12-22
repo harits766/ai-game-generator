@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements.txt -r data_engineering/requirements.txt pytest
+      - run: pip install -r requirements-dev.txt -r data_engineering/requirements.txt
       - name: "Data Engineer: tarik data + ETL + fitur + validasi"
         timeout-minutes: 25
         run: python data_engineering/run_pipeline.py
@@ -44,17 +44,19 @@ jobs:
           python scripts/train_model.py
           python scripts/train_appeal_model.py
           python scripts/score_library.py
+      - name: "Menu 15 game: urutan dari pageviews Wikipedia"
+        run: python scripts/menu_trend.py --fetch
       - name: "PM & QA: ground truth + tes"
         run: |
           python scripts/update_ground_truth.py
-          pytest -q
+          python -m pytest -q
       - name: Buka PR data baru ke main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data_engineering/data data_engineering/reports data_engineering/catalog/GAME_CATALOG.md models data/ml docs
+          git add data_engineering/data data_engineering/reports data_engineering/catalog/GAME_CATALOG.md models data/ml docs web/js/trend.js
           if git diff --cached --quiet; then echo "Ga ada data baru"; exit 0; fi
           BR="data-refresh/$(date -u +%F)"
           git checkout -b "$BR"

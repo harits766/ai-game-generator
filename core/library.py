@@ -18,8 +18,8 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from .catalog import GAMES, get_game
-from .config import (GAME_SCORES, LIBRARY_STATE, MULTIVERSE_GRACE_DAYS, MULTIVERSE_MIN_REQUESTS, RUNTIME_DIR,
+from .catalog import GAMES, MENU_GAMES, get_game
+from .config import (GAME_SCORES, LIBRARY_STATE, MENU_TREND, MULTIVERSE_GRACE_DAYS, MULTIVERSE_MIN_REQUESTS, RUNTIME_DIR,
                      RUNTIME_REQUESTS)
 from .llm import _secret
 
@@ -320,7 +320,7 @@ PRIOR_STRENGTH = 20
 
 def _affinity(game: dict, col: str, value: str, rt: pd.DataFrame) -> float:
     key = game.get("base_game") or game["id"]
-    prior = EVENT_PRIOR.get(key, {}).get(value, 1.0) if col == "event_type" else 1.0
+    prior = EVENT_PRIOR.get(key, game.get("event_prior", {})).get(value, 1.0) if col == "event_type" else 1.0
     if not len(rt) or col not in rt:
         return prior
     base = (rt[col] == value).mean()
@@ -332,9 +332,34 @@ def _affinity(game: dict, col: str, value: str, rt: pd.DataFrame) -> float:
     return (prior * PRIOR_STRENGTH + lift * n) / (PRIOR_STRENGTH + n)
 
 
-def recommend(params: dict, k: int = 3) -> list[dict]:
-    games = active_games()
-    pred = compute_scores().set_index("game_id")["score"]
+def menu_trend() -> dict:
+    """Urutan menu 15 game dari scripts/menu_trend.py (pageviews Wikipedia, aman buat komersial)."""
+    if "menu" not in _cache:
+        _cache["menu"] = json.loads(MENU_TREND.read_text())
+    return _cache["menu"]
+
+
+def recommend_menu(params: dict, k: int = 15) -> list[dict]:
+    """Ranking 15 game menu buat 1 acara. Bentuk hasilnya sama dengan recommend()."""
+    ranked = {r["id"]: r for r in menu_trend()["ranked"]}
+    recs = recommend(params, k, games=list(MENU_GAMES), pred={gid: r["score"] for gid, r in ranked.items()})
+    for r in recs:
+        t = ranked.get(r["game_id"])
+        r["reasons"] = [x for x in r["reasons"] if x not in (RISING, NEUTRAL)]
+        if t and (t["rank"] <= 3 or t["dir"] == "naik"):
+            r["reasons"].append(f"peringkat {t['rank']} paling dicari" if t["rank"] <= 3 else "lagi naik dicari orang")
+        if not t:
+            r["reasons"].append("pilihan kami")
+        r["reasons"] = r["reasons"] or [NEUTRAL]
+    return recs
+
+
+RISING, NEUTRAL = "lagi naik daun minggu ini", "cocok sama parameter acara"
+
+
+def recommend(params: dict, k: int = 3, games: list[dict] | None = None, pred=None) -> list[dict]:
+    games = active_games() if games is None else games
+    pred = compute_scores().set_index("game_id")["score"] if pred is None else pred
     rt = load_runtime_requests()
     players = int(params.get("players") or 10)
     duration = int(params.get("duration_min") or 20)
@@ -366,10 +391,10 @@ def recommend(params: dict, k: int = 3) -> list[dict]:
         if g.get("custom"):
             reasons.append("game custom di slot ke-6")
         if demand >= 0.6:
-            reasons.append("lagi naik daun minggu ini")
+            reasons.append(RISING)
         score = 0.45 * demand + 0.55 * min(fit, 1.8) / 1.8
         res.append({"game_id": g["id"], "name": g["name"], "base_game": base["id"], "score": round(score, 3),
-                    "trend_score": round(100 * demand, 1), "reasons": reasons or ["cocok sama parameter acara"]})
+                    "trend_score": round(100 * demand, 1), "reasons": reasons or [NEUTRAL]})
     return sorted(res, key=lambda r: -r["score"])[:k]
 
 
@@ -378,6 +403,13 @@ def rounds_for(duration_min: int, game: dict) -> tuple[int, int]:
     key = game.get("base_game") or game["id"]
     if game.get("custom"):
         return int(game["rounds"]), int(game["seconds_per_round"])
+    fixed = {"werewolf": (0, 120), "tebak_gambar": (20, 75), "bingo": (25, 15), "teka_teki_silang": (16, 300),
+             "truth_or_dare": (20, 60), "adu_receh": (12, 60), "si_paling": (12, 12), "siapa_nih": (5, 90),
+             "life_update": (10, 180)}
+    if key in fixed:
+        return fixed[key]
+    if key == "kibul":
+        return int(np.clip(duration_min // 3, 3, 8)), 45
     per = {"kuis_kilat": (15, 30), "tabu_kilat": (60, 0), "satu_frekuensi": (25, 60),
            "undercover": (60, 0), "gelombang_pikiran": (45, 0)}[key]
     sec, cycle = per

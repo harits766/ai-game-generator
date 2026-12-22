@@ -41,7 +41,9 @@ CAPSTONE_DB = "https://ai-game-arena-capstone-default-rtdb.asia-southeast1.fireb
 CAPSTONE_WEB_API_KEY = "AIzaSyB_KpS5VAqxzPAQsgFSpIqnR_6X6pogvFI"
 _AUTH: dict = {}
 # engine web -> kunci timer yang diatur dari detik per ronde (lihat `timers` di web/js/games/*.js)
-TIMER_KEY = {"kuis": "q", "frekuensi": "q", "tabu": "turn", "undercover": "vote", "gelombang": "guess"}
+TIMER_KEY = {"kuis": "q", "frekuensi": "q", "tabu": "turn", "undercover": "vote", "gelombang": "guess",
+             "werewolf": "day", "gambar": "draw", "bingo": "clue", "tts": "total", "tod": "do", "kibul": "write",
+             "receh": "write", "sipaling": "vote", "siapa": "collect", "life": "talk"}
 
 
 def db_url() -> str:
@@ -126,7 +128,7 @@ def build_payload(game: dict, items: list[dict], sec: int, params: dict, meta: d
                  "say": {"text": f"Room {game['name']} siap! Scan QR atau ketik kode room di HP.", "ts": now}},
         "stage": {"g": "menu", "k": "menu_0", "at": now},
         "teams": {"A": 0, "B": 0},
-        "content": {eng["content"]: items},
+        "content": {eng["content"]: items} if items else None,
     }
 
 

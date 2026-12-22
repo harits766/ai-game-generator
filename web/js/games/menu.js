@@ -1,13 +1,14 @@
 import { esc, chip, confetti, sfx } from './common.js';
 import { GM_LINES } from '../data.js';
 import { pick, teamName } from '../ui.js';
+import { TREND } from '../trend.js';
 
-export const LIBRARY = ['kuis', 'tabu', 'frekuensi', 'undercover', 'gelombang'];
+const week = (d) => new Date(d + 'T00:00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
 
-const tile = (g, id, extra = '') => `
+const tile = (g, id, extra = '', trend = null) => `
   <button class="tile ${extra}" data-act="pick" data-arg="${id}">
-    <span class="te">${g.emoji}</span><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small>
-    ${g.min ? `<em class="tag">min ${g.min} org</em>` : ''}
+    ${trend ? `<span class="rankno">#${trend.rank}</span>` : ''}<span class="te">${g.emoji}</span><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small>
+    <span class="tags">${g.min ? `<em class="tag">min ${g.min} org</em>` : ''}${trend && trend.dir === 'naik' ? '<em class="tag naik">📈 lagi naik</em>' : ''}</span>
   </button>`;
 
 export function makeMenu(GAMES) {
@@ -24,13 +25,17 @@ export function makeMenu(GAMES) {
       ${n < 3 ? `<div class="card warn">Baru ${n} orang yang masuk. Klik <b>📱 QR Join</b> biar yang lain scan.</div>` : ''}
       ${pickId ? `
         <section class="group aipick">
-          <h3>⭐ Game buat acara ini <small>${ai.custom ? 'game custom (slot ke-6)' : 'dari model tren + daya tarik'} • ${ai.rounds} konten${ai.topic ? ` • topik: ${esc(ai.topic)}` : ''}${ai.doc ? ` • materi: ${esc(ai.doc)}` : ''}</small></h3>
+          <h3>⭐ Game buat acara ini <small>${ai.custom ? 'game custom' : 'dipilih di studio'}${ai.rounds ? ` • ${ai.rounds} konten` : ''}${ai.topic ? ` • topik: ${esc(ai.topic)}` : ''}${ai.doc ? ` • materi: ${esc(ai.doc)}` : ''}</small></h3>
           <div class="tiles">${tile(GAMES[pickId], pickId, 'hero')}</div>
         </section>` : ''}
       ${pickId ? '' : `
       <section class="group">
-        <h3>🎲 Library game <small>Semua main lewat HP, skor masuk ke kubu</small></h3>
-        <div class="tiles">${LIBRARY.map((id) => (GAMES[id] ? tile(GAMES[id], id) : '')).join('')}</div>
+        <h3>🔥 Paling dicari <small>Diurutin dari kunjungan Wikipedia ke game sejenis, minggu ${week(TREND.week)}</small></h3>
+        <div class="tiles">${TREND.ranked.map((t) => tile(GAMES[t.engine], t.engine, '', t)).join('')}</div>
+      </section>
+      <section class="group">
+        <h3>🎯 Pilihan kami <small>Belum ada data trend yang kuat, tapi seru buat selingan</small></h3>
+        <div class="tiles">${TREND.picks.map((id) => tile(GAMES[id], id)).join('')}</div>
       </section>`}`;
     },
     hostActs: {

@@ -75,6 +75,8 @@ Sebelum terima uang beneran:
 - Kuota ga kepotong kalau AI gagal dan room pakai konten cadangan.
 - `COMMERCIAL_MODE=1` (default di Docker): ranking game cuma pakai pageviews Wikipedia. Data BoardGameGeek ga boleh
   dipakai komersial, jadi model daya tarik ga ikut.
+- Urutan menu 15 game (`scripts/menu_trend.py`) juga cuma dari Wikipedia. Diperbarui tiap Senin lewat PR `data-refresh/...`,
+  dan merge PR itu bikin web ke-deploy ulang di Netlify.
 - Batas pemain dicek di browser peserta waktu join. Host yang jago ngoprek masih bisa nembus; kuota room dan game
   custom dicek di server.
 
