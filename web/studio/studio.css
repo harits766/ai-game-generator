@@ -35,3 +35,8 @@
 .qris { display: block; width: min(420px, 100%); margin: 12px auto; background: #fff; border-radius: 14px; }
 .check { display: grid; grid-template-columns: 1fr minmax(120px, 220px); gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
 .check img { width: 100%; max-height: 320px; object-fit: contain; border-radius: 10px; }
+.msgs { display: grid; gap: 10px; margin: 12px 0; }
+.msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: var(--bg2); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; justify-self: start; }
+.msg.user { background: #4c2a99; justify-self: end; }
+.proposal { padding: 12px 14px; border: 2px solid var(--gold); border-radius: 14px; overflow-wrap: anywhere; }
+.proposal p { margin: 6px 0 10px; }
