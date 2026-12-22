@@ -286,15 +286,26 @@ def find_game(game_id: str) -> dict | None:
     return None
 
 
-def games_mentioned(text: str) -> list[dict]:
+# Sebutan umum yang mungkin DIKETIK host. Cuma buat ngerti maksudnya, ga pernah ditampilin.
+SAID_AS = {"tabu_kilat": ("tabu", "taboo"), "undercover": ("undercover",), "werewolf": ("werewolf", "mafia", "serigala"),
+           "truth_or_dare": ("truth or dare", "truth and dare", "tod"), "tebak_gambar": ("tebak gambar",),
+           "teka_teki_silang": ("tts",), "kuis_kilat": ("kahoot",)}
+
+
+def games_mentioned(text: str, games: list[dict] | None = None) -> list[dict]:
     """Semua game yang namanya disebut di teks (urut posisi kemunculan)."""
     t = _norm(text)
-    hits = [(t.find(_norm(g["name"])), g) for g in all_games() if _norm(g["name"]) and _norm(g["name"]) in t]
+    hits = []
+    for g in all_games() if games is None else games:
+        at = [t.find(_norm(g["name"]))] if _norm(g["name"]) else []
+        at += [f"_{t}_".find(f"_{_norm(a)}_") for a in SAID_AS.get(g["id"], ())]
+        if any(i >= 0 for i in at):
+            hits.append((min(i for i in at if i >= 0), g))
     return [g for _, g in sorted(hits, key=lambda x: x[0])]
 
 
-def game_mentioned(text: str) -> dict | None:
-    hits = games_mentioned(text)
+def game_mentioned(text: str, games: list[dict] | None = None) -> dict | None:
+    hits = games_mentioned(text, games)
     return hits[0] if hits else None
 
 

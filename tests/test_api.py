@@ -9,8 +9,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from api import auth, billing, db, entitlements, main, settings
-from core import library
+from api import auth, billing, chat, db, entitlements, main, settings
+from core import agent, library
+from core.catalog import MENU_GAMES, get_game
 
 KEY = rsa.generate_private_key(public_exponent=65537, key_size=2048)
 PROJECT = settings.FIREBASE_PROJECT_ID
@@ -405,3 +406,97 @@ def test_game_without_content_is_free(env):
     r = room(env, game_id="werewolf")
     assert r.status_code == 200 and r.json()["items"] == 0
     assert me(env)["plan"]["left"] == 3
+
+
+# ------------------------------------------------------------------ chat Game Master & editor game custom
+def ask(c, *texts, uid="host1", **form):
+    msgs = [{"role": "user" if i % 2 == 0 else "assistant", "content": t} for i, t in enumerate(texts)]
+    return c.post("/api/chat", headers=h(uid), json={"messages": msgs, **form})
+
+
+def fake_ai(monkeypatch, **turn):
+    calls = []
+    monkeypatch.setattr(chat, "provider_names", lambda: ["gemini"])
+    monkeypatch.setattr(chat, "structured", lambda schema, system, prompt, temperature: (
+        calls.append(prompt), (chat.Turn(**turn) if turn else None, "gemini"))[1])
+    return calls
+
+
+def test_chat_proposes_but_never_creates_room(env, monkeypatch):
+    calls = fake_ai(monkeypatch, reply="Coba Kata Terlarang", action="room", game_id="tabu_kilat", players=14)
+    r = ask(env, "arisan 14 orang", topic="masakan").json()
+    assert r["by_ai"] and len(calls) == 1
+    assert r["proposal"] | {"desc": ""} == {"kind": "room", "game_id": "tabu_kilat", "name": "Kata Terlarang", "desc": "",
+                                            "players": 14, "duration_min": 20, "event_type": "komunitas", "topic": "masakan"}
+    assert me(env)["plan"]["left"] == 3
+
+
+def test_chat_ignores_made_up_game_and_bad_numbers(env, monkeypatch):
+    fake_ai(monkeypatch, reply="ok", action="room", game_id="c_punya_orang", players=9999, event_type="konser")
+    p = ask(env, "bikin game").json()["proposal"]
+    assert get_game(p["game_id"]) and p["players"] == 60 and p["event_type"] == "komunitas"
+
+
+def test_chat_when_no_game_fits_the_form(env):
+    assert ask(env, "bikin game dong", players=2).json()["proposal"]["kind"] == "room"
+
+
+def test_chat_works_without_ai(env, monkeypatch):
+    fake_ai(monkeypatch)                          # AI dipanggil tapi gagal
+    r = ask(env, "gathering kantor 12 orang 30 menit topik keamanan data").json()
+    assert not r["by_ai"] and r["proposal"]["duration_min"] == 30 and r["proposal"]["topic"] == "keamanan data"
+    other = ask(env, "kantor 12 orang", r["reply"], "yang lain dong").json()
+    assert other["proposal"]["game_id"] != r["proposal"]["game_id"]
+    assert ask(env, "halo").json()["proposal"] is None
+    assert ask(env, "gua punya ide game baru, balapan jawab").json()["proposal"]["kind"] == "custom"
+
+
+def test_chat_offers_menu_games(env, monkeypatch):
+    calls = fake_ai(monkeypatch, reply="Coba Malam Serigala", action="room", game_id="werewolf")
+    p = ask(env, "game buat 12 orang").json()["proposal"]
+    assert p["game_id"] == "werewolf" and p["name"] == "Malam Serigala"
+    assert all(g["name"] in calls[0] for g in MENU_GAMES)
+    fake_ai(monkeypatch)                          # tanpa AI, nama umum yang diketik host tetap nyambung
+    for said, gid in (("main werewolf dong", "werewolf"), ("mau truth or dare", "truth_or_dare"),
+                      ("bikin undercover", "undercover"), ("gas kata terlarang", "tabu_kilat"), ("main tts yuk", "teka_teki_silang")):
+        r = ask(env, said).json()
+        assert r["proposal"]["game_id"] == gid
+    assert "undercover" not in ask(env, "bikin undercover").json()["reply"].lower()
+
+
+def test_chat_limits(env, monkeypatch):
+    calls = fake_ai(monkeypatch, reply="hai", action="chat")
+    monkeypatch.setattr(settings, "CHAT_DAILY_TOTAL", 5)
+    with ThreadPoolExecutor(8) as ex:
+        codes = list(ex.map(lambda _: ask(env, "halo").status_code, range(20)))
+    assert codes.count(200) == 15 and codes.count(429) == 5
+    assert len(calls) == 5                         # sisanya dijawab tanpa AI
+    assert ask(env, "halo", uid="baru").status_code == 403
+
+
+def test_edit_custom_game(env):
+    buy(env, "monthly")
+    gid = env.post("/api/custom-games", headers=h(), json={"idea": "tebak istilah"}).json()["id"]
+    spec = me(env)["custom_games"][0]
+    new = {**spec, "name": "Balap Istilah", "rounds": 5}
+    assert env.post(f"/api/custom-games/{gid}", headers=h(), json=new).status_code == 200
+    saved = me(env)["custom_games"][0]
+    assert saved["name"] == "Balap Istilah" and saved["rounds"] == 5 and saved["id"] == gid and saved["custom"]
+    assert room(env, game_id=gid).json()["items"] == 5
+    assert env.post(f"/api/custom-games/{gid}", headers=h(), json={**new, "rules": ["satu"]}).status_code == 422
+    env.post("/api/me/consent", headers=h("lain"))
+    assert env.post(f"/api/custom-games/{gid}", headers=h("lain"), json=new).status_code == 402
+    buy(env, "monthly", uid="lain")
+    assert env.post(f"/api/custom-games/{gid}", headers=h("lain"), json=new).status_code == 404
+
+
+def test_custom_games_avoid_other_brands(env, monkeypatch):
+    buy(env, "monthly")
+    spec = {**agent.TEMPLATE, "name": "Undercover Kantor", "rules": ["a", "b", "c", "d"]}
+    monkeypatch.setattr(agent, "library_has_llm", lambda: True)
+    monkeypatch.setattr(agent, "structured", lambda *a, **k: (agent.GameSpec(**spec), "gemini"))
+    made = env.post("/api/custom-games", headers=h(), json={"idea": "cari penyusup"}).json()
+    assert "undercover" not in made["name"].lower()          # AI ngeyel: pakai bank ide sendiri
+    saved = me(env)["custom_games"][0]
+    for name, code in (("Kahoot Kantor", 422), ("Cari Mr. White", 422), ("Unorganized", 200)):
+        assert env.post(f"/api/custom-games/{made['id']}", headers=h(), json={**saved, "name": name}).status_code == code

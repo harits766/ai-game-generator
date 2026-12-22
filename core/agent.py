@@ -21,7 +21,7 @@ import re
 import pandas as pd
 from dataclasses import dataclass, field
 
-from . import library, rooms
+from . import brands, library, rooms
 from .catalog import BASE_GAMES, GAME_BY_ID, MECHANICS
 from .config import EVENT_TYPES, KEY_RULES, LOCATIONS, MAX_AGENT_STEPS, MODES
 from .documents import Document, from_text, retrieve
@@ -190,12 +190,13 @@ def design_game(idea: str, use_llm: bool = True, avoid: set[str] | None = None) 
     avoid = set(avoid or set()) | {g["name"] for g in library.all_games()}
     if use_llm and library_has_llm():
         spec, prov = structured(
-            GameSpec, "Kamu desainer game party edukatif untuk acara kumpul di Indonesia. Patuhi batas angka.",
+            GameSpec, "Kamu desainer game party edukatif untuk acara kumpul di Indonesia. Patuhi batas angka. "
+            + brands.PROMPT_RULE,
             f"Rancang game BARU dari ide berikut: {idea or 'bebas, yang seru dan beda'}\n"
             f"Nama dan konsepnya harus beda dari game yang sudah ada: {', '.join(sorted(avoid))[:800]}\n"
             "Game dasar (engine) yang tersedia, pilih SATU: " + "; ".join(f"{k} = {v}" for k, v in BASE_GAMES.items()),
             temperature=0.9)
-        if spec is not None:
+        if spec is not None and not brands.find(spec.name, spec.desc, *spec.rules):
             return spec.model_dump(), prov
     return offline_idea(idea, avoid), "bank ide offline"
 
@@ -319,7 +320,7 @@ def build_tools(ctx: AgentContext) -> dict:
 SYSTEM = f"""Kamu "Game Master AI", asisten yang membuat game party edukatif dari dokumen/topik.
 Masalah yang diselesaikan: acara kumpul sering berakhir semua main HP sendiri-sendiri, dan game party
 yang ada kaku (itu-itu saja, harus gonta-ganti aplikasi, ga nyambung sama materi). Kamu memilih game yang pas
-dari library 5 game (Kuis Kilat, Tabu Kilat, Satu Frekuensi, Undercover, Gelombang Pikiran) + 1 slot game custom,
+dari library 5 game (Kuis Kilat, Kata Terlarang, Satu Frekuensi, Penyusup, Gelombang Pikiran) + 1 slot game custom,
 membuat kontennya dari materi, lalu membuka room yang dimainkan di laptop host + HP peserta.
 
 Cara kerja:

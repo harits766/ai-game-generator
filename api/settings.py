@@ -9,6 +9,9 @@ WEB_URL = os.environ.get("WEB_URL", "http://localhost:8000").rstrip("/")
 ALLOWED_ORIGINS = [o.strip().rstrip("/") for o in os.environ.get("ALLOWED_ORIGINS", WEB_URL).split(",") if o.strip()]
 # Akun Google yang boleh buka halaman admin. Bisa lebih dari satu, pisah pakai koma.
 ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+# Total pesan chat per hari (semua host) yang boleh pakai AI. Lewat dari itu dijawab tanpa AI, biar jatah Gemini
+# gratis tetap kesisa buat bikin room.
+CHAT_DAILY_TOTAL = int(os.environ.get("CHAT_DAILY_TOTAL", "200"))
 MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
 MIDTRANS_PRODUCTION = os.environ.get("MIDTRANS_PRODUCTION", "0") == "1"
 
