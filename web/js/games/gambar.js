@@ -10,7 +10,7 @@ const EMPTY = { ok: [], feed: [] };
 let pen = 0; // selected color on the drawer's phone
 
 const g = {
-  id: 'gambar', name: 'Gambar Kilat', emoji: '🎨', group: 'battle',
+  id: 'gambar', name: 'Gambar Kilat', like: 'Pictionary', emoji: '🎨', group: 'battle',
   timers: [{ k: 'draw', label: 'Waktu gambar', def: 75 }],
   blurb: 'Satu orang gambar di HP, yang lain adu cepet nebak.',
   steps: ['Gantian jadi penggambar. Kata rahasianya cuma muncul di HP dia.', 'Gambarnya langsung kelihatan di semua layar. Ga boleh nulis huruf atau angka!', 'Ketik tebakan di HP, boleh berkali-kali. Makin cepet bener, makin gede poinnya.', 'Penggambar dapet +2 tiap ada yang bener (maks 10).'],

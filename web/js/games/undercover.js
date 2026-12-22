@@ -6,7 +6,7 @@ const VDUR = (C) => dur(C, 'undercover', 'vote', 60);
 const ROLE = { w: { n: 'Warga', e: '🧑‍🌾' }, u: { n: 'Penyusup', e: '🕵️' }, x: { n: 'Kosongan', e: '👻' } };
 
 const g = {
-  id: 'undercover', name: 'Penyusup', emoji: '🕵️', group: 'heboh',
+  id: 'undercover', name: 'Penyusup', like: 'Undercover', emoji: '🕵️', group: 'heboh',
   timers: [{ k: 'vote', label: 'Waktu voting', def: 60 }],
   blurb: 'Semua dapet kata rahasia, tapi ada yang katanya beda. Bongkar penyusupnya!',
   steps: ['Mayoritas dapet kata Warga, 1-3 orang dapet kata mirip (Penyusup), 1 orang layarnya kosong (Kosongan).', 'Gantian sebut 1 kata petunjuk soal kata lu. Jangan terlalu jelas!', 'Diskusi heboh, terus vote di HP siapa yang dicurigai.', 'Kosongan yang ketangkep boleh nebak kata Warga buat menang.'],

@@ -7,7 +7,7 @@ const VDUR = (C) => dur(C, 'tod', 'vote', 15);
 const KIND = { T: { n: 'JUJUR', e: '💬', p: 5 }, D: { n: 'BERANI', e: '🔥', p: 8 } };
 
 const g = {
-  id: 'tod', name: 'Jujur atau Berani', emoji: '🎯', group: 'heboh',
+  id: 'tod', name: 'Jujur atau Berani', like: 'Truth or Dare', emoji: '🎯', group: 'heboh',
   timers: [{ k: 'do', label: 'Waktu jawab/tantangan', def: 60 }, { k: 'vote', label: 'Waktu penilaian', def: 15 }],
   blurb: 'Roda milih orangnya, dia milih jujur atau tantangan, yang lain jadi juri.',
   steps: ['Roda muter dan milih 1 orang.', 'Dia pilih JUJUR (+5) atau BERANI (+8) di HP-nya. Pertanyaannya boleh diganti 1 kali.', 'Selesai, semua yang lain nilai di HP: SAH atau KURANG.', 'Mayoritas bilang sah = dapet poin. Nyerah = semua orang di kubu lawan +2.'],

@@ -9,7 +9,7 @@ export function intro(g, extra = '') {
   return `<div class="card intro">
     <div class="gtitle"><span class="ge">${g.emoji}</span><h2>${esc(g.name)}</h2></div>
     <p class="blurb">${esc(g.blurb)}</p>
-    <ol class="steps">${g.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${extra}
+    <ol class="steps">${g.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${g.like ? `<p><small>Cara mainnya sejenis ${esc(g.like)}. Sigmagenk Arena dibuat sendiri dan ga berafiliasi dengan pemilik game lain.</small></p>` : ''}${extra}
   </div>`;
 }
 export const wait = (text = 'Tunggu host ya...', sub = '') => `<div class="card center waitcard"><div class="spinner"></div><p>${esc(text)}</p>${sub ? `<small class="muted">${sub}</small>` : ''}</div>`;

@@ -14,7 +14,7 @@ const ROLE = {
 const wolves = (n) => (n <= 6 ? 1 : n <= 11 ? 2 : n <= 16 ? 3 : 4);
 
 const g = {
-  id: 'werewolf', name: 'Malam Serigala', emoji: '🐺', group: 'heboh',
+  id: 'werewolf', name: 'Malam Serigala', like: 'Werewolf', emoji: '🐺', group: 'heboh',
   timers: [{ k: 'night', label: 'Waktu malam', def: 35 }, { k: 'day', label: 'Waktu diskusi', def: 120 }, { k: 'vote', label: 'Waktu voting', def: 40 }],
   blurb: 'Serigala nyamar jadi warga. Bongkar sebelum desanya habis!',
   steps: ['Tiap orang dapet peran rahasia di HP: Serigala, Peramal, Penjaga, atau Warga.', 'Malam: semua pilih 1 orang di HP. Yang berefek cuma pilihan Serigala, Peramal, dan Penjaga.', 'Siang: korban diumumin, terus diskusi dan voting buat ngusir 1 orang.', 'Warga menang kalau semua serigala keusir. Serigala menang kalau jumlahnya udah sama dengan warga.'],
