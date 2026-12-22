@@ -79,7 +79,7 @@ label { display: block; font-weight: 700; font-size: var(--t-s); color: var(--tx
 .footlinks a { color: var(--mut); padding: 12px 0; }
 
 /* ---------- bar atas ---------- */
-.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0; background: var(--bg); }
+header.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 10px 0; background: var(--bg); }
 .meinfo { display: flex; gap: 8px; align-items: center; flex: 1; min-width: 0; }
 .meinfo > div { min-width: 0; }
 .meinfo .av { font-size: 1.75rem; }
