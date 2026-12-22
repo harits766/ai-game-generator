@@ -32,7 +32,7 @@ Yang dijaga rules ([tes emulator](../tests/test_firebase_rules.py), 42 skenario)
 ## 3. Streamlit Community Cloud (studio)
 
 1. share.streamlit.io → **New app** → repo ini, branch `main`, file `app.py`.
-2. **Settings → Secrets**, isi (lihat [`.streamlit/secrets.toml.example`](../.streamlit/secrets.toml.example)):
+2. **Settings → Secrets**, isi (lihat [`.streamlit/secrets.toml.example`](../.streamlit/secrets.toml.example)). Tanpa `STUDIO_OPEN = "1"`, app ini cuma nampilin link ke studio baru:
 
 ```toml
 GEMINI_API_KEY = "..."        # Google AI Studio
@@ -79,7 +79,7 @@ Biar bisa buka PR: repo **Settings → Actions → General → Workflow permissi
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py                         # studio, :8501
+STUDIO_OPEN=1 streamlit run app.py           # studio, :8501
 python3 -m http.server 8000 --directory web  # arena, :8000
 ```
 

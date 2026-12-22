@@ -126,7 +126,7 @@ aturan kunci, validasi data DE).
 
 ```bash
 pip install -r requirements-dev.txt
-streamlit run app.py                                   # studio: http://localhost:8501
+STUDIO_OPEN=1 streamlit run app.py                     # studio: http://localhost:8501
 cd web && python -m http.server 8000                   # web arena: http://localhost:8000/?mock=1
 pytest -q                                              # 60 tes
 
