@@ -1,13 +1,13 @@
 // Studio host: login, pilih game, bikin room AI, beli paket. Semua aturan paket & harga ada di server (api/);
 // halaman ini cuma nampilin dan ngirim permintaan.
-import { FIREBASE_CONFIG, API_URL, LOGIN_PROVIDERS } from '../js/config.js';
+import { FIREBASE_CONFIG, API_URL, LOGIN_PROVIDERS, SUPPORT_CONTACT } from '../js/config.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const rupiah = (n) => 'Rp' + n.toLocaleString('id-ID');
 const tanggal = (ts) => new Date(ts * 1000).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
-const STATUS = { pending: 'Belum dibayar', paid: 'Lunas', failed: 'Batal', refunded: 'Dikembalikan' };
+const STATUS = { pending: 'Belum dibayar', review: 'Lagi dicek', paid: 'Lunas', failed: 'Batal', refunded: 'Dikembalikan' };
 const PROVIDERS = {
   google: ['Google', (a) => new a.GoogleAuthProvider()],
   microsoft: ['Microsoft', (a) => new a.OAuthProvider('microsoft.com')],
@@ -17,6 +17,8 @@ const PROVIDERS = {
 
 let A, auth;                 // modul Firebase Auth + instance-nya
 let plans, options, me = null, games = [], room = null;
+let payId = '';              // pesanan QRIS yang lagi dibuka
+let admin = null;            // { orders, proofs } waktu halaman admin (#admin) kebuka
 const form = { players: 12, duration_min: 20, event_type: 'kantor', topic: '', text: '', game_id: '' };
 let file = null;
 
@@ -28,12 +30,13 @@ function notice(text, bad = false) {
   if (text) el.scrollIntoView({ block: 'nearest' });
 }
 
-async function api(path, { method = 'GET', json, body } = {}) {
+async function api(path, { method = 'GET', json, body, blob } = {}) {
   const headers = {};
   if (auth?.currentUser) headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken());
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   let r;
   try { r = await fetch(API_URL + '/api' + path, { method, headers, body }); } catch { throw new Error('Server ga bisa dihubungi. Cek internet lu terus coba lagi.'); }
+  if (blob && r.ok) return r.blob();
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Ada isian yang belum pas. Cek lagi ya.');
   return data;
@@ -41,9 +44,9 @@ async function api(path, { method = 'GET', json, body } = {}) {
 
 // ---------------- tampilan ----------------
 function render() {
-  $('account').innerHTML = me ? `<span>${esc(me.name || me.email)}</span><button class="btn sm" data-act="logout">Keluar</button>` : '';
-  $('main').innerHTML = !me ? loginHtml() : !me.consented ? consentHtml() : (room ? roomHtml() : '') + planHtml() + createHtml() + customHtml() + ordersHtml();
-  $('harga').innerHTML = pricingHtml();
+  $('account').innerHTML = me ? `<span>${esc(me.name || me.email)}</span>${me.admin ? (admin ? '<a class="btn sm" href="#">Studio</a>' : '<a class="btn sm" href="#admin">Admin</a>') : ''}<button class="btn sm" data-act="logout">Keluar</button>` : '';
+  $('main').innerHTML = !me ? loginHtml() : admin ? adminHtml() : !me.consented ? consentHtml() : payHtml() + (room ? roomHtml() : '') + planHtml() + createHtml() + customHtml() + ordersHtml();
+  $('harga').innerHTML = admin ? '' : pricingHtml();
 }
 
 const loginHtml = () => `
@@ -114,8 +117,63 @@ const customHtml = () => (me.plan.custom_games ? `
   </form>` : '');
 
 const ordersHtml = () => `
-  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> • <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
+  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}${o.qris && (o.status === 'pending' || (o.status === 'failed' && o.note)) ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">${o.status === 'pending' ? 'Bayar' : 'Kirim bukti lagi'}</button>` : ''}${o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> • <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
   <p class="center"><button class="btn sm" data-act="deleteMe">Hapus akun</button></p>`;
+
+// Bayar QRIS manual: nominalnya unik per pesanan, itu yang dipakai admin buat nyocokin uang masuk.
+function payHtml() {
+  const o = me.orders.find((x) => x.id === payId);
+  if (!o) return '';
+  return `<form class="card center" id="pay" data-form="proof">
+    <h2>Bayar ${esc(o.name)}</h2>
+    <img class="qris" src="${API_URL}/api/qris?v=${plans.qris_version}" alt="QRIS buat pembayaran">
+    <p>Scan pakai GoPay, DANA, BSI, atau aplikasi lain yang ada QRIS-nya.</p>
+    <p class="muted">Bayar dari HP ini juga? <a href="${API_URL}/api/qris?v=${plans.qris_version}" target="_blank" rel="noopener">Buka gambarnya</a>, simpan, terus pilih dari galeri di aplikasi bayar lu.</p>
+    <p class="muted">Transfer persis segini, sampai angka terakhir:</p>
+    <div class="price">${rupiah(o.amount)}</div>
+    <div class="row"><button type="button" class="btn sm" data-act="copyAmount" data-arg="${o.amount}">Salin nominal</button></div>
+    <label for="f-proof">Screenshot bukti bayar</label><input id="f-proof" name="proof" type="file" accept="image/*" required>
+    <button class="btn gold xl">Kirim bukti bayar</button>
+    <p class="muted">Pembayaran dicek manual, jadi paketnya ga langsung aktif. Bayar jangan mepet jam acara ya.${SUPPORT_CONTACT ? ` Ada masalah? Hubungi ${esc(SUPPORT_CONTACT)}.` : ''}</p>
+    <button type="button" class="btn sm" data-act="closePay">Nanti aja</button>
+  </form>`;
+}
+
+// ---------------- halaman admin ----------------
+function adminHtml() {
+  const wait = admin.orders.filter((o) => o.status === 'review');
+  const rest = admin.orders.filter((o) => o.status !== 'review');
+  const btn = (act, id, text, cls = '') => `<button type="button" class="btn sm ${cls}" data-act="${act}" data-arg="${esc(id)}">${text}</button>`;
+  const product = (o) => plans.products.find((p) => p.id === o.product)?.name || o.product;
+  return `<h1>Admin</h1>
+  <div class="card"><h2>Perlu dicek (${wait.length})</h2>
+    <p class="muted">Cocokin nominalnya sama uang masuk di aplikasi merchant lu. Jangan cuma percaya screenshot.</p>
+    ${wait.map((o) => `<div class="check">
+      <div><div class="price">${rupiah(o.amount)}</div><p>${esc(product(o))}<br>${esc(o.name)} <small>${esc(o.email)}</small><br><small>Bukti dikirim ${tanggal(o.proof_at)}</small></p>
+        <div class="row">${btn('approve', o.id, 'Aktifkan', 'gold')}${btn('reject', o.id, 'Tolak')}</div></div>
+      ${admin.proofs[o.id] ? `<a href="${admin.proofs[o.id]}" target="_blank"><img src="${admin.proofs[o.id]}" alt="Bukti bayar ${esc(o.name)}"></a>` : '<p class="muted">Bukti gagal dimuat.</p>'}
+    </div>`).join('') || '<p>Ga ada yang nunggu.</p>'}
+    <div class="row"><button type="button" class="btn" data-act="reloadAdmin">Muat ulang</button></div>
+  </div>
+  <form class="card" data-form="qris"><h2>QRIS toko</h2>
+    ${plans.qris_version ? `<img class="qris" src="${API_URL}/api/qris?v=${plans.qris_version}" alt="QRIS yang kepasang">` : '<p>Belum dipasang, jadi pembayaran QRIS masih tutup.</p>'}
+    <label for="f-qris">${plans.qris_version ? 'Ganti gambar QRIS' : 'Gambar QRIS'}</label><input id="f-qris" name="qris" type="file" accept="image/*" required>
+    <button class="btn primary xl">Simpan QRIS</button>
+    ${plans.qris_version ? `<div class="row">${btn('removeQris', '', 'Copot QRIS dan tutup pembayaran')}</div>` : ''}
+  </form>
+  ${rest.length ? `<div class="card"><h2>Pesanan lain</h2><table class="orders">${rest.map((o) => `<tr><td>${esc(o.name || 'Akun dihapus')}<br><small>${esc(o.email)}</small><br><small>${esc(product(o))}, ${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}<br>${o.status === 'paid' ? btn('refund', o.id, 'Refund') : o.status === 'refunded' ? '' : btn('approve', o.id, 'Aktifkan')}</td></tr>`).join('')}</table></div>` : ''}`;
+}
+
+async function loadAdmin() {
+  Object.values(admin?.proofs || {}).forEach((u) => URL.revokeObjectURL(u));
+  const { orders } = await api('/admin/orders');
+  const proofs = {};
+  await Promise.all(orders.filter((o) => o.status === 'review').map(async (o) => {
+    try { proofs[o.id] = URL.createObjectURL(await api(`/admin/orders/${o.id}/proof`, { blob: true })); } catch (e) { console.error(e); }
+  }));
+  admin = { orders, proofs };
+}
+const syncView = async () => { if (me?.admin && location.hash === '#admin') await loadAdmin(); else admin = null; };
 
 function pricingHtml() {
   const free = plans.free;
@@ -151,7 +209,33 @@ async function recommend() {
   if (!me.custom_games.some((g) => g.id === form.game_id)) form.game_id = games[0]?.id || '';
 }
 
+// Kecilin gambar di HP dulu biar upload cepat. Hasilnya selalu JPG, format apa pun yang dipilih.
+async function shrink(img) {
+  let bmp;
+  try { bmp = await createImageBitmap(img); } catch { throw new Error('Gambarnya ga bisa dibaca. Coba screenshot atau foto lain.'); }
+  const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(bmp, 0, 0, c.width, c.height);
+  const body = new FormData();
+  body.append('file', await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.85)), 'gambar.jpg');
+  return body;
+}
+
 const forms = {
+  async proof(d) {
+    await api(`/orders/${payId}/proof`, { method: 'POST', body: await shrink(d.proof) });
+    payId = '';
+    await refresh();
+    notice('Bukti kekirim. Paket lu aktif setelah pembayarannya dicek. Statusnya ada di bagian Pembelian.');
+  },
+  async qris(d) {
+    await api('/admin/qris', { method: 'POST', body: await shrink(d.qris) });
+    plans = await api('/plans');
+    notice('QRIS kepasang. Coba scan sekali pakai HP buat mastiin kebaca.');
+  },
   async consent() { await api('/me/consent', { method: 'POST' }); await refresh(); },
   async room() {
     const body = new FormData();
@@ -183,7 +267,38 @@ const acts = {
     await api(`/tickets/${id}/activate`, { method: 'POST' });
     await refresh();
   },
-  async buy(product) { location.href = (await api('/checkout', { method: 'POST', json: { product } })).pay_url; },
+  async buy(product) {
+    const { order_id, pay_url } = await api('/checkout', { method: 'POST', json: { product } });
+    if (pay_url) { location.href = pay_url; return; }
+    await refresh();
+    acts.pay(order_id);
+  },
+  pay(id) { payId = id; setTimeout(() => $('pay')?.scrollIntoView({ behavior: 'smooth' }), 0); },
+  closePay() { payId = ''; },
+  async copyAmount(n) { await navigator.clipboard.writeText(n); notice('Nominal disalin.'); },
+  reloadAdmin: loadAdmin,
+  async approve(id) {
+    const o = admin.orders.find((x) => x.id === id);
+    if (!confirm(`Uang ${rupiah(o.amount)} dari ${o.name} udah masuk di aplikasi merchant lu?`)) return;
+    await api(`/admin/orders/${id}/approve`, { method: 'POST' });
+    await loadAdmin();
+  },
+  async reject(id) {
+    const note = prompt('Alasannya apa? Ini dibaca pembeli.', 'Uangnya belum masuk. Cek lagi lalu kirim ulang buktinya.');
+    if (note === null) return;
+    await api(`/admin/orders/${id}/reject`, { method: 'POST', json: { note: note.slice(0, 200) || 'Pembayaran ga ketemu.' } });
+    await loadAdmin();
+  },
+  async refund(id) {
+    if (!confirm('Paketnya langsung dicabut. Uangnya tetap harus lu transfer balik sendiri. Lanjut?')) return;
+    await api(`/admin/orders/${id}/refund`, { method: 'POST' });
+    await loadAdmin();
+  },
+  async removeQris() {
+    if (!confirm('Copot QRIS? Pembeli ga bisa bayar pakai QRIS sampai lu pasang lagi.')) return;
+    await api('/admin/qris', { method: 'DELETE' });
+    plans = await api('/plans');
+  },
   sync: checkOrder,
   async copy() { await navigator.clipboard.writeText(room.player_url); notice('Link peserta disalin.'); },
   async delGame(id) { await api('/custom-games/' + id, { method: 'DELETE' }); await refresh(); },
@@ -237,6 +352,8 @@ document.addEventListener('change', async (e) => {
   if (list && !busy) list.innerHTML = choicesHtml();
 });
 
+window.addEventListener('hashchange', () => { if (me) run(syncView); });
+
 // ---------------- mulai ----------------
 async function boot() {
   if (!API_URL) { $('main').innerHTML = '<div class="card center"><h2>Studio belum dibuka</h2><p>Balik lagi sebentar ya.</p></div>'; return; }
@@ -252,10 +369,11 @@ async function boot() {
     return;
   } finally { clearTimeout(slow); }
   A.onAuthStateChanged(auth, async (user) => {
-    me = null; games = []; room = null; file = null;
+    me = null; games = []; room = null; file = null; payId = ''; admin = null;
     try {
       if (user) {
         await refresh();
+        await syncView();
         const order = new URLSearchParams(location.search).get('order');   // balik dari halaman bayar Midtrans
         if (order) { history.replaceState(null, '', './'); await checkOrder(order); }
       }

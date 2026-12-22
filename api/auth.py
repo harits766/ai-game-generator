@@ -4,8 +4,8 @@ from __future__ import annotations
 import jwt
 from fastapi import Header, HTTPException
 
+from . import settings
 from .db import Session, User
-from .settings import FIREBASE_PROJECT_ID
 
 JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"
 _jwks = jwt.PyJWKClient(JWKS_URL, cache_keys=True, lifespan=3600)
@@ -15,8 +15,8 @@ def verify_token(token: str) -> dict:
     """Return klaim token kalau sah. Login anonim (pemain di arena) ditolak: host wajib punya akun."""
     try:
         key = _jwks.get_signing_key_from_jwt(token).key
-        claims = jwt.decode(token, key, algorithms=["RS256"], audience=FIREBASE_PROJECT_ID,
-                            issuer=f"https://securetoken.google.com/{FIREBASE_PROJECT_ID}",
+        claims = jwt.decode(token, key, algorithms=["RS256"], audience=settings.FIREBASE_PROJECT_ID,
+                            issuer=f"https://securetoken.google.com/{settings.FIREBASE_PROJECT_ID}",
                             options={"require": ["exp", "iat", "sub"]})
     except jwt.PyJWKClientConnectionError as e:
         raise HTTPException(503, "Server login lagi ga bisa dihubungi, coba lagi sebentar.") from e
@@ -39,6 +39,7 @@ def current_user(authorization: str = Header("")) -> User:
             user = User(id=claims["sub"])
             s.add(user)
         user.email, user.name = email, name
+    user.is_admin = claims.get("email_verified") is True and email.lower() in settings.ADMIN_EMAILS
     return user
 
 
@@ -46,4 +47,11 @@ def consented_user(authorization: str = Header("")) -> User:
     user = current_user(authorization)
     if not user.consent_at:
         raise HTTPException(403, "Setujui syarat layanan dulu ya.")
+    return user
+
+
+def admin_user(authorization: str = Header("")) -> User:
+    user = current_user(authorization)
+    if not user.is_admin:
+        raise HTTPException(403, "Halaman ini khusus admin.")
     return user

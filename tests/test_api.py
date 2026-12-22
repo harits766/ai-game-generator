@@ -249,7 +249,7 @@ def test_others_cannot_see_order(env):
 
 def test_payment_closed_without_key(env, monkeypatch):
     monkeypatch.setattr(settings, "MIDTRANS_SERVER_KEY", "")
-    assert env.get("/api/plans").json()["payments"] is False
+    assert env.get("/api/plans").json()["payments"] == ""
     assert env.post("/api/checkout", headers=h(), json={"product": "ticket"}).status_code == 503
     assert notify(env, "x", key="").status_code == 403
 
@@ -260,6 +260,131 @@ def test_delete_account_removes_personal_data(env):
     with db.Session() as s:
         u = s.get(db.User, "host1")
         assert (u.email, u.name, u.consent_at) == ("", "", None) and s.scalar(select(db.Order)) is not None
+
+
+# ------------------------------------------------------------------ QRIS manual
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 50
+
+
+def admin_h(**over):
+    return {"Authorization": f"Bearer {token('bos', email='Bos@contoh.id', email_verified=True, **over)}"}
+
+
+@pytest.fixture
+def shop(env, monkeypatch):
+    """Studio dengan QRIS terpasang; Midtrans masih Sandbox."""
+    monkeypatch.setattr(settings, "ADMIN_EMAILS", {"bos@contoh.id"})
+    assert env.post("/api/admin/qris", headers=admin_h(), files={"file": ("q.png", PNG)}).status_code == 200
+    return env
+
+
+def order_qris(c, product="ticket", uid="host1"):
+    c.post("/api/me/consent", headers=h(uid))
+    r = c.post("/api/checkout", headers=h(uid), json={"product": product}).json()
+    assert r["pay_url"] == ""
+    return r["order_id"]
+
+
+def proof(c, oid, uid="host1", data=PNG):
+    return c.post(f"/api/orders/{oid}/proof", headers=h(uid), files={"file": ("b.png", data)})
+
+
+def admin(c, oid, act, **kw):
+    return c.post(f"/api/admin/orders/{oid}/{act}", headers=admin_h(), **kw)
+
+
+def test_admin_needs_verified_listed_email(shop):
+    oid = order_qris(shop)
+    for hd in (h(), {}, {"Authorization": f"Bearer {token('x', email='bos@contoh.id')}"},
+               {"Authorization": f"Bearer {token('x', email='bos@contoh.id', email_verified=False)}"}):
+        assert shop.get("/api/admin/orders", headers=hd).status_code in (401, 403)
+        assert shop.get(f"/api/admin/orders/{oid}/proof", headers=hd).status_code in (401, 403)
+        assert shop.post("/api/admin/qris", headers=hd, files={"file": ("q.png", PNG)}).status_code in (401, 403)
+        assert shop.delete("/api/admin/qris", headers=hd).status_code in (401, 403)
+        for act in ("approve", "reject", "refund"):
+            assert shop.post(f"/api/admin/orders/{oid}/{act}", headers=hd, json={}).status_code in (401, 403)
+    assert me(shop)["admin"] is False and shop.get("/api/me", headers=admin_h()).json()["admin"] is True
+
+
+def test_qris_beats_sandbox_but_not_production(shop, monkeypatch):
+    p = shop.get("/api/plans").json()
+    assert p["payments"] == "qris" and p["test_mode"] is False          # uang beneran, jangan ada label mode uji
+    assert shop.get("/api/qris").content == PNG
+    monkeypatch.setattr(settings, "MIDTRANS_PRODUCTION", True)
+    assert shop.get("/api/plans").json()["payments"] == "midtrans"
+    monkeypatch.setattr(settings, "MIDTRANS_PRODUCTION", False)
+    shop.delete("/api/admin/qris", headers=admin_h())
+    assert shop.get("/api/plans").json()["payments"] == "midtrans"
+
+
+def test_qris_full_flow_grants_once(shop):
+    oid = order_qris(shop)
+    assert proof(shop, oid).status_code == 200
+    o = me(shop)["orders"][0]
+    assert o["status"] == "review" and o["qris"] and me(shop)["tickets"] == []
+    row = shop.get("/api/admin/orders", headers=admin_h()).json()["orders"][0]
+    assert row["id"] == oid and 39_000 - 499 <= row["amount"] < 39_000 and row["proof_at"]
+    assert shop.get(f"/api/admin/orders/{oid}/proof", headers=admin_h()).content == PNG
+    with ThreadPoolExecutor(4) as ex:
+        codes = list(ex.map(lambda _: admin(shop, oid, "approve").status_code, range(4)))
+    assert sorted(codes) == [200, 409, 409, 409]
+    assert len(me(shop)["tickets"]) == 1 and me(shop)["orders"][0]["status"] == "paid"
+    assert proof(shop, oid).status_code == 409
+
+
+def test_qris_amounts_unique_and_order_reused(shop):
+    first = order_qris(shop)
+    assert order_qris(shop) == first
+    with ThreadPoolExecutor(8) as ex:
+        list(ex.map(lambda i: order_qris(shop, uid=f"p{i}"), range(20)))
+    amounts = [o["amount"] for o in shop.get("/api/admin/orders", headers=admin_h()).json()["orders"]]
+    assert len(amounts) == len(set(amounts)) == 21
+
+
+def test_qris_reject_then_resend(shop):
+    oid = order_qris(shop, "monthly")
+    proof(shop, oid)
+    assert admin(shop, oid, "reject", json={"note": "Uangnya belum masuk"}).status_code == 200
+    o = me(shop)["orders"][0]
+    assert o["status"] == "failed" and o["note"] == "Uangnya belum masuk"
+    assert proof(shop, oid).status_code == 200
+    assert me(shop)["orders"][0]["note"] == ""
+    admin(shop, oid, "approve")
+    assert me(shop)["plan"]["id"] == "monthly"
+    admin(shop, oid, "refund")
+    assert me(shop)["plan"]["id"] == "free" and me(shop)["orders"][0]["status"] == "refunded"
+    assert admin(shop, oid, "approve").status_code == 409
+
+
+def test_qris_proof_is_checked(shop):
+    oid = order_qris(shop)
+    assert proof(shop, oid, uid="orang-lain").status_code == 404
+    assert proof(shop, oid, data=b"<svg onload=alert(1)>").status_code == 422
+    assert proof(shop, oid, data=PNG + b"0" * 2 * 1024 * 1024).status_code == 413
+    with db.Session.begin() as s:
+        s.get(db.Order, oid).created_at -= 8 * 86400
+    assert proof(shop, oid).status_code == 409
+    assert order_qris(shop) != oid
+
+
+def test_qris_order_ignores_midtrans(shop):
+    oid = order_qris(shop)
+    shop.mt.settle(oid, 39_000)
+    assert notify(shop, oid).json()["status"] == "pending"
+    assert shop.post(f"/api/orders/{oid}/sync", headers=h()).json()["status"] == "pending"
+    # sebaliknya, order Midtrans ga bisa diaktifin dari halaman admin
+    shop.delete("/api/admin/qris", headers=admin_h())
+    assert admin(shop, buy(shop, "ticket", pay=False), "approve").status_code == 404
+
+
+def test_qris_delete_account(shop):
+    oid = order_qris(shop)
+    proof(shop, oid)
+    assert shop.delete("/api/me", headers=h()).status_code == 409
+    admin(shop, oid, "approve")
+    assert shop.delete("/api/me", headers=h()).status_code == 200
+    with db.Session() as s:
+        assert s.get(db.Proof, oid) is None and s.get(db.Order, oid) is not None
 
 
 # ------------------------------------------------------------------ data komersial

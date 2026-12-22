@@ -8,7 +8,7 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -23,9 +23,9 @@ from core.generator import generate_rounds
 from core.llm import provider_names
 from core.rules import validate
 
-from . import billing, entitlements, plans, settings
-from .auth import consented_user, current_user
-from .db import CustomGame, Grant, Order, Session, User, connect, now
+from . import billing, entitlements, plans, qris, settings
+from .auth import admin_user, consented_user, current_user
+from .db import Asset, CustomGame, Grant, Order, Proof, Session, User, connect, now
 
 log = logging.getLogger("arena")
 MAX_CUSTOM_GAMES = 20
@@ -49,8 +49,9 @@ def health():
 
 @app.get("/api/plans")
 def get_plans():
-    return {**plans.public(), "payments": bool(settings.MIDTRANS_SERVER_KEY),
-            "test_mode": not settings.MIDTRANS_PRODUCTION}
+    via = billing.method()
+    return {**plans.public(), "payments": via, "test_mode": via == "midtrans" and not settings.MIDTRANS_PRODUCTION,
+            "qris_version": qris.image_version()}
 
 
 # ------------------------------------------------------------------ akun
@@ -63,13 +64,16 @@ def me(user: User = Depends(current_user)):
         orders = s.scalars(select(Order).where(Order.user_id == user.id).order_by(Order.created_at.desc()).limit(20)).all()
         games = s.scalars(select(CustomGame).where(CustomGame.user_id == user.id)
                           .order_by(CustomGame.created_at.desc())).all()
+        notes = dict(s.execute(select(Proof.order_id, Proof.note).join(Order).where(Order.user_id == user.id)).all())
     return {
         "name": user.name, "email": user.email, "consented": bool(user.consent_at),
+        "admin": user.is_admin,
         "plan": {"id": plan.id, "rooms": plan.limits.rooms, "left": plan.left, "players": plan.limits.players,
                  "custom_games": plan.limits.custom_games, "ends_at": plan.ends_at},
         "tickets": [{"id": g.id, "name": plans.PRODUCTS[g.product].name} for g in tickets],
         "orders": [{"id": o.id, "name": plans.PRODUCTS[o.product].name, "amount": o.amount, "status": o.status,
-                    "created_at": o.created_at, "pay_url": o.pay_url if o.status == "pending" else ""} for o in orders],
+                    "created_at": o.created_at, "pay_url": o.pay_url if o.status == "pending" else "",
+                    "qris": o.payment_type == qris.METHOD, "note": notes.get(o.id, "")} for o in orders],
         "custom_games": [{"id": g.id, "name": g.spec["name"], "desc": g.spec["desc"]} for g in games],
     }
 
@@ -85,6 +89,9 @@ def consent(user: User = Depends(current_user)):
 def delete_me(user: User = Depends(current_user)):
     """Hapus data pribadi. Catatan pembayaran disimpan (tanpa nama & email) buat pembukuan."""
     with Session.begin() as s:
+        if qris.in_review(s, user.id):
+            raise HTTPException(409, "Masih ada pembayaran yang lagi dicek. Hapus akunnya setelah itu selesai ya.")
+        s.execute(delete(Proof).where(Proof.order_id.in_(select(Order.id).where(Order.user_id == user.id))))
         s.execute(delete(CustomGame).where(CustomGame.user_id == user.id))
         row = s.get(User, user.id)
         row.email = row.name = ""
@@ -204,7 +211,7 @@ class CheckoutIn(BaseModel):
 @app.post("/api/checkout")
 def checkout(body: CheckoutIn, user: User = Depends(consented_user)):
     order = billing.checkout(user, body.product)
-    return {"order_id": order.id, "pay_url": order.pay_url}
+    return {"order_id": order.id, "pay_url": order.pay_url}      # pay_url kosong = bayar pakai QRIS di studio
 
 
 @app.post("/api/orders/{order_id}/sync")
@@ -214,6 +221,24 @@ def sync_order(order_id: str, user: User = Depends(current_user)):
     if order is None or order.user_id != user.id:
         raise HTTPException(404, "Order ga ketemu.")
     return {"status": billing.sync_order(order_id)}
+
+
+def _image(row) -> Response:
+    if row is None:
+        raise HTTPException(404, "Gambarnya ga ada.")
+    return Response(row.data, media_type=row.mime, headers={"X-Content-Type-Options": "nosniff"})
+
+
+@app.get("/api/qris")
+def qris_image():
+    with Session() as s:
+        return _image(s.get(Asset, "qris"))
+
+
+@app.post("/api/orders/{order_id}/proof")
+def upload_proof(order_id: str, file: UploadFile = File(...), user: User = Depends(current_user)):
+    qris.submit_proof(user.id, order_id, *qris.read_image(file))
+    return {"ok": True}
 
 
 @app.post("/api/tickets/{grant_id}/activate")
@@ -239,3 +264,49 @@ def _handle_notification(order_id: str) -> dict:
     if not known:              # tombol "tes notifikasi" di dashboard Midtrans pakai order palsu
         return {"ok": True, "ignored": True}
     return {"ok": True, "status": billing.sync_order(order_id)}
+
+
+# ------------------------------------------------------------------ admin (pembayaran QRIS manual)
+class NoteIn(BaseModel):
+    note: str = Field("", max_length=200)
+
+
+@app.get("/api/admin/orders")
+def admin_orders(_: User = Depends(admin_user)):
+    return {"orders": qris.admin_orders()}
+
+
+@app.get("/api/admin/orders/{order_id}/proof")
+def admin_proof(order_id: str, _: User = Depends(admin_user)):
+    with Session() as s:
+        return _image(s.get(Proof, order_id))
+
+
+@app.post("/api/admin/orders/{order_id}/approve")
+def admin_approve(order_id: str, _: User = Depends(admin_user)):
+    qris.approve(order_id)
+    return {"ok": True}
+
+
+@app.post("/api/admin/orders/{order_id}/reject")
+def admin_reject(order_id: str, body: NoteIn, _: User = Depends(admin_user)):
+    qris.reject(order_id, body.note.strip())
+    return {"ok": True}
+
+
+@app.post("/api/admin/orders/{order_id}/refund")
+def admin_refund(order_id: str, _: User = Depends(admin_user)):
+    qris.refund(order_id)
+    return {"ok": True}
+
+
+@app.post("/api/admin/qris")
+def admin_set_qris(file: UploadFile = File(...), _: User = Depends(admin_user)):
+    qris.set_image(*qris.read_image(file))
+    return {"ok": True}
+
+
+@app.delete("/api/admin/qris")
+def admin_remove_qris(_: User = Depends(admin_user)):
+    qris.remove_image()
+    return {"ok": True}

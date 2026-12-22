@@ -7,7 +7,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, String, create_engine, event
+from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, LargeBinary, String, create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from .settings import database_url
@@ -28,6 +28,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(200), default="")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
     consent_at: Mapped[int | None] = mapped_column(BigInteger)          # setuju syarat + umur 18+
+    is_admin = False      # bukan kolom: diisi api/auth.py dari token login
 
 
 class Order(Base):
@@ -36,7 +37,7 @@ class Order(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), index=True)
     product: Mapped[str] = mapped_column(String(20))
     amount: Mapped[int] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | paid | failed | refunded
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | review | paid | failed | refunded
     payment_type: Mapped[str] = mapped_column(String(40), default="")
     pay_url: Mapped[str] = mapped_column(String(500), default="")
     created_at: Mapped[int] = mapped_column(BigInteger, default=now)
@@ -53,6 +54,25 @@ class Grant(Base):
     starts_at: Mapped[int | None] = mapped_column(BigInteger)           # None = tiket belum diaktifkan
     ends_at: Mapped[int | None] = mapped_column(BigInteger)
     revoked: Mapped[bool] = mapped_column(default=False)
+
+
+class Proof(Base):
+    """Bukti bayar QRIS manual. Satu per pesanan; kirim ulang = ganti yang lama."""
+    __tablename__ = "proofs"
+    order_id: Mapped[str] = mapped_column(ForeignKey("orders.id"), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    mime: Mapped[str] = mapped_column(String(20))
+    uploaded_at: Mapped[int] = mapped_column(BigInteger)
+    note: Mapped[str] = mapped_column(String(200), default="")          # alasan kalau ditolak
+
+
+class Asset(Base):
+    """Gambar yang dipasang admin. Sekarang cuma "qris"."""
+    __tablename__ = "assets"
+    key: Mapped[str] = mapped_column(String(20), primary_key=True)
+    data: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    mime: Mapped[str] = mapped_column(String(20))
+    updated_at: Mapped[int] = mapped_column(BigInteger)
 
 
 class Usage(Base):
