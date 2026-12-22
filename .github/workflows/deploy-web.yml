@@ -26,4 +26,5 @@ jobs:
         with:
           workload_identity_provider: projects/1000708564634/locations/global/workloadIdentityPools/github/providers/repo
           service_account: deploy-web@ai-game-arena-capstone.iam.gserviceaccount.com
+          token_format: access_token          # izin yang salah ketahuan di langkah ini, bukan nanti di firebase
       - run: npx --yes firebase-tools@14 deploy --only hosting --project ai-game-arena-capstone --non-interactive
