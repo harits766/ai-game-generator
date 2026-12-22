@@ -494,6 +494,15 @@ def test_chat_replaces_games_that_dont_exist_or_dont_fit(env, monkeypatch):
     assert all(get_game(g)["max_players"] >= 60 for g in ids(r)) and p["players"] == 60 and p["event_type"] == "komunitas"
 
 
+def test_chat_asking_for_others_never_repeats(env, monkeypatch):
+    fake_ai(monkeypatch, search(), pick("si_paling", "kibul", "satu_frekuensi"))
+    steps, r = ask(env, "arisan", "Coba ini. [usulan: Adu Receh, Si Paling..., Kibul]", "yang lain dong")
+    assert not set(ids(r)) & {"adu_receh", "si_paling", "kibul"} and len(ids(r)) == 3 and ids(r)[0] == "satu_frekuensi"
+    assert any("12 cocok" in s for s in steps)
+    fake_ai(monkeypatch)                                         # cuma 4 game yang muat buat 2 orang
+    assert len(ids(ask(env, "berdua", "[usulan: Kuis Kilat, Bingo, Teka-Teki Silang]", "yang lain dong", players=2)[1])) == 3
+
+
 def test_chat_custom_idea(env, monkeypatch):
     fake_ai(monkeypatch, [("rancang_game", {"balasan": "Gas", "ide": "balapan istilah kantor"})])
     _, r = ask(env, "gua punya ide")
