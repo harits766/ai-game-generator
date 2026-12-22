@@ -426,7 +426,10 @@ def ask(c, *texts, **kw):
 
 
 class FakeModel(GenericFakeChatModel):
+    bound: list = []
+
     def bind_tools(self, tools, **kw):
+        self.bound.append(({t.name for t in tools}, kw.get("tool_choice")))
         return self
 
 
@@ -443,6 +446,7 @@ def fake_ai(monkeypatch, *turns):
     model = FakeModel(messages=replies())
     monkeypatch.setattr(chat, "provider_names", lambda: ["gemini"])
     monkeypatch.setattr(chat, "chat_models", lambda *a, **k: [model])
+    fake_ai.bound = model.bound
     return calls
 
 
@@ -462,6 +466,8 @@ def test_chat_agent_recommends_three_but_never_creates_room(env, monkeypatch):
     calls = fake_ai(monkeypatch, search(players=14), pick("tabu_kilat", "kibul", "bingo", players=14))
     steps, r = ask(env, "arisan 14 orang", topic="masakan")
     assert r["by_ai"] and len(calls) == 2                        # tool penutup ga manggil model lagi
+    assert [choice for _, choice in fake_ai.bound] == [None, "any"]            # habis nyari, model wajib milih
+    assert fake_ai.bound[1][0] == {"rekomendasikan", "rancang_game"}
     steps = sorted(steps)                                        # tiga tools jalan barengan, urutan selesainya bebas
     assert len(steps) == 3 and "banyak dicari" in steps[0] and "penilaian" in steps[1]
     assert steps[2].startswith("Nyaring 15 game buat 14 pemain, 20 menit")
