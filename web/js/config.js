@@ -11,8 +11,8 @@ export const FIREBASE_CONFIG = {
 };
 export const FIREBASE_DB_URL = FIREBASE_CONFIG.databaseURL;
 
-// Alamat API (Render), mis. 'https://sigmagenk-arena-api.onrender.com'. Kosong = studio web belum dibuka.
-export const API_URL = '';
+// Alamat API (Railway). Kosong = studio web belum dibuka.
+export const API_URL = 'https://ai-game-generator-production.up.railway.app';
 // Tombol login di studio web. Tiap provider harus di-Enable dulu di Firebase > Authentication > Sign-in method.
 // Pilihan: 'google', 'microsoft', 'facebook', 'github'.
 export const LOGIN_PROVIDERS = ['google'];

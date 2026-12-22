@@ -6,7 +6,7 @@ Studio berbayar baru kebuka setelah langkah 4.
 | Bagian | Tempat | Biaya awal |
 |---|---|---|
 | Studio host + arena | Netlify (`web/`) | Rp0 |
-| API | Render, dari `Dockerfile` + `render.yaml` | Rp0 (tidur setelah 15 menit sepi, bangun ±1 menit) |
+| API | Railway Free, dari `Dockerfile` | Rp0 tanpa kartu (jatah $5/bulan, tidur setelah 5-10 menit sepi; jatah habis = mati sampai bulan depan) |
 | Database akun & pembayaran | Neon Postgres | Rp0 |
 | Login + room realtime | Firebase Spark | Rp0 (maks 100 HP/laptop nyambung barengan, total semua room) |
 | Pembayaran | Midtrans Snap | Potongan per transaksi |
@@ -22,18 +22,32 @@ Nambah provider lain: Enable di sini, lalu tambahin namanya ke `LOGIN_PROVIDERS`
 Neon: bikin project region Singapore, salin connection string-nya. Tabel dibuat otomatis waktu API pertama nyala.
 
 ## 3. API
-Render > New > Blueprint > pilih repo ini. Isi:
+Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
+
+**Settings**
+- Builder: Dockerfile
+- Healthcheck Path: `/api/health`
+- Watch Paths: `/api/**`, `/core/**`, `/data/ml/**`, `/data_engineering/catalog/**`, `/Dockerfile`, `/requirements-api.txt`
+- Networking: Generate Domain
+
+**Variables**
 - `DATABASE_URL`: dari langkah 2
 - `GEMINI_API_KEY`: dari Google AI Studio
-- `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Boleh dikosongin; tombol beli jadi "segera dibuka".
+- `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Kalau belum ada, tombol beli jadi "segera dibuka".
+- `MIDTRANS_PRODUCTION`: `0`
+- `WEB_URL`: `https://ai-game-arena-capstone.netlify.app`
+- `FIREBASE_PROJECT_ID`: `ai-game-arena-capstone`
+- `FIREBASE_DB_URL`: sama dengan `databaseURL` di `web/js/config.js`
+- `GEMINI_MODEL`: `gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL`: `gemini-3.8-flash`
+- `PORT`: `8080`
 
-Cek `https://<nama>.onrender.com/api/health` balikin `{"ok":true}`.
+Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"ok":true}`.
 
 ## 4. Nyalain studio
-Isi `API_URL` dan `SUPPORT_CONTACT` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Render.
+Isi `API_URL` dan `SUPPORT_CONTACT` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
 
 ## 5. Midtrans
-Dashboard > Settings > Payment > Notification URL: `https://<nama>.onrender.com/api/webhooks/midtrans`
+Dashboard > Settings > Payment > Notification URL: `https://ai-game-generator-production.up.railway.app/api/webhooks/midtrans`
 
 Tes di Sandbox: beli tiket, bayar pakai simulator Midtrans, pastiin tiketnya muncul di studio. Setelah akun produksi
 disetujui, ganti `MIDTRANS_SERVER_KEY` ke key Production dan `MIDTRANS_PRODUCTION` ke `1`, terus set Notification URL
