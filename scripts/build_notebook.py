@@ -173,7 +173,7 @@ bt = backtest(); bt
 md("""
 ## 7. GenAI: chain konten + agent (GenAI Engineer)
 Tanpa API key, semua jalan di mode offline (ekstraktif + template), jadi demo tetap aman. Dengan key, urutan model:
-Gemini 2.5 Flash -> Flash-Lite -> OpenAI gpt-4o-mini (batas harian) -> offline. Output LLM dipaksa ke skema Pydantic,
+Gemini 2.5 Flash -> Flash-Lite -> OpenAI gpt-6-luna (batas harian) -> offline. Output LLM dipaksa ke skema Pydantic,
 divalidasi lagi, dan di-cache TTL 30 menit.
 """)
 code("""

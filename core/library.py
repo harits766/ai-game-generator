@@ -350,8 +350,25 @@ def menu_trend() -> dict:
     return _cache["menu"]
 
 
-def recommend_menu(params: dict, k: int = 15) -> list[dict]:
-    """Ranking 15 game menu buat 1 acara. Bentuk hasilnya sama dengan recommend()."""
+RATING_PRIOR = 10            # penilaian baru kerasa pengaruhnya setelah belasan, bukan dari 1-2 orang
+RATING_MAX = 0.1             # geseran skor paling besar, jadi penilaian ga bisa ngalahin kecocokan acara
+
+
+def rating_shift(ratings: dict[str, tuple[float, int]]) -> dict[str, float]:
+    """Geseran skor per game dari penilaian (rata-rata, jumlah), ditarik ke rata-rata semua game kalau datanya dikit."""
+    total = sum(n for _, n in ratings.values())
+    if not total:
+        return {}
+    mid = sum(m * n for m, n in ratings.values()) / total
+    return {g: float(np.clip((m - mid) * n / (RATING_PRIOR + n) * RATING_MAX, -RATING_MAX, RATING_MAX))
+            for g, (m, n) in ratings.items()}
+
+
+def recommend_menu(params: dict, k: int = 15, ratings: dict[str, tuple[float, int]] | None = None) -> list[dict]:
+    """Ranking 15 game menu buat 1 acara. Bentuk hasilnya sama dengan recommend().
+
+    ratings = {game_id: (rata-rata 1-5, jumlah)} dari pemain, dipakai buat ngegeser urutan sedikit.
+    """
     ranked = {r["id"]: r for r in menu_trend()["ranked"]}
     recs = recommend(params, k, games=list(MENU_GAMES), pred={gid: r["score"] for gid, r in ranked.items()})
     for r in recs:
@@ -361,8 +378,14 @@ def recommend_menu(params: dict, k: int = 15) -> list[dict]:
             r["reasons"].append(f"peringkat {t['rank']} paling dicari" if t["rank"] <= 3 else "lagi naik dicari orang")
         if not t:
             r["reasons"].append("pilihan kami")
+        mean, n = (ratings or {}).get(r["game_id"], (0, 0))
+        if n >= RATING_PRIOR and mean >= 4.2:
+            r["reasons"].append(f"dinilai {mean:.1f} dari 5 sama {n} orang".replace(".", ","))
         r["reasons"] = r["reasons"] or [NEUTRAL]
-    return recs
+    shift = rating_shift(ratings or {})
+    for r in recs:
+        r["score"] = round(r["score"] + shift.get(r["game_id"], 0), 3)
+    return sorted(recs, key=lambda r: -r["score"])
 
 
 RISING, NEUTRAL = "lagi naik daun minggu ini", "cocok sama parameter acara"

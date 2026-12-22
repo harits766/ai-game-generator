@@ -19,7 +19,7 @@ from core.catalog import MENU_GAMES, get_game
 from core.config import EVENT_TYPES
 from core.llm import provider_names, structured
 
-from . import entitlements, settings
+from . import entitlements, feedback, settings
 from .db import ChatUse, CustomGame, Session, User
 
 log = logging.getLogger("arena")
@@ -113,7 +113,7 @@ def answer(user_id: str, body: ChatIn) -> dict:
         own = [g.spec for g in s.scalars(select(CustomGame).where(CustomGame.user_id == user_id))] \
             if limits.custom_games else []
     form = body.model_dump(include={"players", "duration_min", "event_type", "topic"})
-    recs = library.recommend_menu({**normalize_params(form), "has_material": bool(body.material)})
+    recs = library.recommend_menu({**normalize_params(form), "has_material": bool(body.material)}, ratings=feedback.ratings())
     games = [{"id": r["game_id"], "name": r["name"], "desc": game["desc"], "why": ", ".join(r["reasons"])}
              for r in recs if (game := get_game(r["game_id"]))]
     if not games:              # isi form ga cocok buat game mana pun, mis. cuma 2 pemain
@@ -123,7 +123,7 @@ def answer(user_id: str, body: ChatIn) -> dict:
 
     turn = None
     if ai_ok and provider_names():
-        turn, info = structured(Turn, SYSTEM, _prompt(body, games), temperature=0.4)
+        turn, info = structured(Turn, SYSTEM, _prompt(body, games), temperature=0.4, purpose="chat")
         if turn is None:
             log.warning("chat dijawab tanpa AI: %s", info)
     by_ai = turn is not None

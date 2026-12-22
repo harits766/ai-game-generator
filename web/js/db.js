@@ -14,6 +14,7 @@ export const db = {
     impl = mock ? mockImpl(ns) : await firebaseImpl();
     return impl;
   },
+  token: () => impl.token(),          // ID token login anonim, buat manggil API
   now: () => Date.now() + offset,
   set: (p, v) => impl.set(p, clean(v)),
   update: (p, v) => impl.update(p, clean(v)),
@@ -53,6 +54,7 @@ async function firebaseImpl() {
   d.onValue(r('.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
   return {
     uid: cred.user.uid,
+    token: () => cred.user.getIdToken(),
     set: (p, v) => d.set(r(p), v),
     update: (p, v) => d.update(r(p), v),
     get: async (p) => (await d.get(r(p))).val(),
@@ -110,6 +112,7 @@ function mockImpl(ns) {
   const sub = (s) => { subs.add(s); setTimeout(() => s.check(), 0); return () => subs.delete(s); };
   return {
     uid,
+    token: async () => '',
     set: async (p, v) => { tree = load(); tree = put(tree, p, v); save(); },
     update: async (p, obj) => {
       tree = load();

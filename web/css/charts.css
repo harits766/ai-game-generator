@@ -1,0 +1,39 @@
+/* Grafik dan diagram: halaman jeroan + Admin. */
+:root { --data: #4fa3d8; }
+.chart { position: relative; margin: 12px 0 4px; }
+.chart svg, .sparks svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--mut); font-size: 13px; }
+polyline { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+polyline.data { stroke: var(--data); } polyline.base { stroke: var(--mut); }
+.grid { stroke: var(--card2); } .cursor { stroke: var(--tx); } .cursor[hidden] { display: none; }
+.tip { position: absolute; top: 0; background: var(--bg2); padding: 8px 10px; border-radius: var(--r-s); font-size: var(--t-s); pointer-events: none; white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: var(--t-s); color: var(--mut); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 18px; height: 3px; background: var(--data); } .legend .kbase { background: var(--mut); } .legend .kmark { width: 2px; height: 14px; background: var(--tx); }
+.bars { display: grid; gap: 8px; margin: 12px 0; }
+.brow { display: grid; grid-template-columns: minmax(110px, 220px) 1fr 56px; align-items: center; gap: 12px; font-size: var(--t-s); }
+.btrack { position: relative; height: 16px; }
+.btrack i { display: block; height: 100%; background: var(--data); border-radius: 0 4px 4px 0; }
+.btrack b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--tx); }
+.bval { text-align: right; font-variant-numeric: tabular-nums; }
+.sparks { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 24px; margin: 16px 0; }
+.sparks figure { margin: 0; } .sparks figcaption { font-weight: 700; font-size: var(--t-s); margin-bottom: 8px; }
+.sparks small { display: block; font-weight: 500; } .sparks svg { height: 56px; }
+.cols { display: flex; align-items: flex-end; gap: 2px; height: 180px; margin: 16px 0 36px; }
+.cols > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
+.cols i { background: var(--data); border-radius: 4px 4px 0 0; min-height: 1px; }
+.cols small { position: absolute; top: 100%; left: 0; right: 0; text-align: center; padding-top: 6px; font-size: .75rem; }
+.datatable { margin: 8px 0; font-size: var(--t-s); } .datatable summary { cursor: pointer; padding: 10px 0; color: var(--mut); }
+.tablewrap { overflow-x: auto; }
+.nums { width: 100%; border-collapse: collapse; font-size: var(--t-s); font-variant-numeric: tabular-nums; }
+.nums th, .nums td { padding: 8px 12px 8px 0; border-top: 1px solid var(--line); text-align: right; vertical-align: top; }
+.nums th { border: 0; color: var(--mut); } .nums th:first-child, .nums td:first-child { text-align: left; }
+.state { display: inline-block; font: 700 var(--t-l)/1 var(--display); padding: 6px 10px; border-radius: var(--r-s); background: var(--card2); }
+.state.watch { background: var(--tx); color: var(--ink); } .state.bad { background: var(--bad-bg); box-shadow: inset 0 0 0 1px var(--bad); }
+.checks { display: grid; gap: 0; } .checks > div { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items: center; padding: 14px 0; border-top: 1px solid var(--line); }
+.checks p { grid-column: 1 / -1; margin: 0; color: var(--mut); }
+.tablewrap + h3 { margin-top: 24px; }
+@media (max-width: 640px) {
+  .chart text { font-size: 24px; }
+  .brow { grid-template-columns: 120px 1fr 48px; gap: 8px; }
+}

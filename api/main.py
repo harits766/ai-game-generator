@@ -9,13 +9,13 @@ import threading
 import uuid
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 
-from core import brands, library, rooms
+from core import brands, library, llm, rooms
 from core.agent import design_game, normalize_params
 from core.catalog import BASE_GAMES, GAME_BY_ID, get_game
 from core.config import EVENT_TYPES, MAX_UPLOAD_MB
@@ -24,9 +24,9 @@ from core.generator import generate_rounds
 from core.llm import chat_models, provider_names
 from core.rules import validate
 
-from . import billing, chat, entitlements, plans, qris, settings
-from .auth import admin_user, consented_user, current_user
-from .db import Asset, CustomGame, Grant, Order, Proof, Session, User, connect, now
+from . import billing, chat, entitlements, feedback, monitor, plans, qris, settings
+from .auth import admin_user, consented_user, current_user, guest
+from .db import Asset, ContentCheck, CustomGame, Grant, Order, Proof, Session, User, connect, now
 
 log = logging.getLogger("arena")
 MAX_CUSTOM_GAMES = 20
@@ -41,8 +41,11 @@ def _warm_up() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     connect()
+    feedback.drop_old_comments()
+    llm.ledger = monitor.Ledger()
     threading.Thread(target=_warm_up, daemon=True).start()
     yield
+    llm.ledger = None
 
 
 app = FastAPI(title="Sigmagenk Arena API", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
@@ -128,7 +131,7 @@ def chat_message(body: chat.ChatIn, user: User = Depends(consented_user)):
 
 @app.post("/api/recommend")
 def recommend(body: EventIn, _: User = Depends(current_user)):
-    recs = library.recommend_menu(normalize_params(body.model_dump()))
+    recs = library.recommend_menu(normalize_params(body.model_dump()), ratings=feedback.ratings())
     return {"games": [{"id": r["game_id"], "name": r["name"], "reasons": r["reasons"]} for r in recs]}
 
 
@@ -235,7 +238,8 @@ def create_room(game_id: str = Form(...), players: int = Form(12, ge=2, le=60), 
     try:
         n, sec = library.rounds_for(params["duration_min"], game)
         if n:
-            items, meta = generate_rounds(doc, game, n, params["topic"], use_llm=bool(provider_names()))
+            items, meta = generate_rounds(doc, game, n, params["topic"], use_llm=bool(provider_names()),
+                                          hints=feedback.hints(game_id))
         else:                       # game tanpa konten (Malam Serigala): ga manggil AI, ga makan kuota
             items, meta = [], {"provider": "offline"}
         if n and not items:
@@ -249,8 +253,20 @@ def create_room(game_id: str = Form(...), players: int = Form(12, ge=2, le=60), 
         raise HTTPException(502, "Room gagal dibuat. Kuota lu ga kepotong, coba lagi ya.") from e
     by_ai = meta["provider"] != "offline"      # AI gagal total = konten cadangan, jangan makan kuota orang
     entitlements.finish_room(usage_id, room["room_code"], charged=by_ai)
+    if meta.get("check") and meta.get("source") != "cache":
+        with Session.begin() as s:
+            s.add(ContentCheck(game_id=game_id, model=meta["provider"][:60], **meta["check"]))
     return {"code": room["room_code"], "host_url": room["host_url"], "player_url": room["player_url"],
             "game": game["name"], "items": len(items), "by_ai": by_ai, "max_players": plan.limits.players}
+
+
+# ------------------------------------------------------------------ penilaian dari arena
+@app.post("/api/feedback")
+def send_feedback(body: feedback.FeedbackIn, tasks: BackgroundTasks, who: tuple[str, str] = Depends(guest)):
+    row_id = feedback.save(body, *who)
+    if body.comment.strip():
+        tasks.add_task(feedback.read_comment, row_id)      # pemain ga perlu nunggu AI
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ pembayaran
@@ -319,6 +335,11 @@ def _handle_notification(order_id: str) -> dict:
 # ------------------------------------------------------------------ admin (pembayaran QRIS manual)
 class NoteIn(BaseModel):
     note: str = Field("", max_length=200)
+
+
+@app.get("/api/admin/monitor")
+def admin_monitor(_: User = Depends(admin_user)):
+    return monitor.report()
 
 
 @app.get("/api/admin/orders")

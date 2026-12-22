@@ -1,16 +1,16 @@
 // Dibuat otomatis oleh scripts/menu_trend.py, jangan diedit manual.
 export const TREND = {
- "week": "2026-11-30",
+ "week": "2026-12-14",
  "ranked": [
   {
    "rank": 1,
-   "engine": "frekuensi",
+   "engine": "kuis",
    "dir": "stabil"
   },
   {
    "rank": 2,
-   "engine": "kuis",
-   "dir": "stabil"
+   "engine": "frekuensi",
+   "dir": "turun"
   },
   {
    "rank": 3,
@@ -24,42 +24,42 @@ export const TREND = {
   },
   {
    "rank": 5,
-   "engine": "undercover",
-   "dir": "turun"
-  },
-  {
-   "rank": 6,
-   "engine": "werewolf",
-   "dir": "turun"
-  },
-  {
-   "rank": 7,
    "engine": "bingo",
    "dir": "turun"
   },
   {
+   "rank": 6,
+   "engine": "gambar",
+   "dir": "naik"
+  },
+  {
+   "rank": 7,
+   "engine": "undercover",
+   "dir": "turun"
+  },
+  {
    "rank": 8,
+   "engine": "werewolf",
+   "dir": "turun"
+  },
+  {
+   "rank": 9,
    "engine": "tts",
    "dir": "stabil"
   },
   {
-   "rank": 9,
-   "engine": "kibul",
+   "rank": 10,
+   "engine": "tabu",
    "dir": "naik"
   },
   {
-   "rank": 10,
-   "engine": "gambar",
-   "dir": "stabil"
-  },
-  {
    "rank": 11,
-   "engine": "tabu",
-   "dir": "stabil"
+   "engine": "tod",
+   "dir": "naik"
   },
   {
    "rank": 12,
-   "engine": "tod",
+   "engine": "kibul",
    "dir": "stabil"
   }
  ],

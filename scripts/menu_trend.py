@@ -8,6 +8,9 @@ komersial, dan Google Trends di repo ini diambil lewat jalur ga resmi (pytrends)
 
 Skor = 0,5 x level (median 4 minggu terakhir) + 0,5 x momentum (dibanding median 13 minggu sebelumnya), dua-duanya
 log dan dinormalisasi 0-1. Median dipakai biar lonjakan 1 minggu ga ngacak urutan.
+
+"4 minggu terakhir" = 3 minggu terakhir + prediksi minggu depan (scripts/monitor.py), jadi menunya setengah langkah lebih
+cepat dari datanya. Kalau modelnya lagi drift atau kalah dari baseline, prediksinya ga dipakai: balik ke 4 minggu asli.
 """
 from __future__ import annotations
 
@@ -47,15 +50,16 @@ def fetch() -> None:
     d.groupby(["week", "article"], as_index=False)["views"].sum().to_csv(WEEKLY, index=False)
 
 
-def build(weekly: pd.DataFrame) -> dict:
+def build(weekly: pd.DataFrame, pred: dict[str, float] | None = None) -> dict:
     w = weekly.pivot_table(index="week", columns="article", values="views", aggfunc="sum").sort_index().fillna(0)
     rows = []
     for g in MENU_GAMES:
         if not g["wiki"]:
             continue
         v = w[g["wiki"]].sum(axis=1)
-        now, before = v.iloc[-4:].median(), v.iloc[-17:-4].median()
-        rows.append({"id": g["id"], "engine": g["engine"], "views": int(now), "level": np.log1p(now),
+        actual, before = v.iloc[-4:].median(), v.iloc[-17:-4].median()
+        now = np.median([*v.iloc[-3:], sum(pred[a] for a in g["wiki"])]) if pred else actual
+        rows.append({"id": g["id"], "engine": g["engine"], "views": int(actual), "level": np.log1p(now),
                      "change": float((now + 1) / (before + 1) - 1)})
     d = pd.DataFrame(rows)
     norm = lambda s: (s - s.min()) / (s.max() - s.min()) if s.max() > s.min() else s * 0 + 0.5  # noqa: E731
@@ -71,7 +75,11 @@ def build(weekly: pd.DataFrame) -> dict:
 def main() -> None:
     if "--fetch" in sys.argv:
         fetch()
-    t = build(pd.read_csv(WEEKLY))
+    from scripts import monitor
+    weekly = pd.read_csv(WEEKLY)
+    report = monitor.run(weekly)
+    monitor.save(report)
+    t = build(weekly, report["next_week"] if report["in_use"] else None)
     MENU_TREND.write_text(json.dumps(t, indent=1) + "\n")
     web = {"week": t["week"], "ranked": [{k: r[k] for k in ("rank", "engine", "dir")} for r in t["ranked"]], "picks": t["picks"]}
     WEB.write_text("// Dibuat otomatis oleh scripts/menu_trend.py, jangan diedit manual.\n"

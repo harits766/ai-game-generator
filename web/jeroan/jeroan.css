@@ -1,0 +1,27 @@
+.guts { max-width: 920px !important; }
+.guts section { margin-top: 56px; scroll-margin-top: 16px; }
+.guts h1 { font-size: clamp(2.5rem, 9vw, 4.25rem); line-height: .95; max-width: 14ch; margin-bottom: 20px; }
+.guts h2 { font-size: var(--t-2xl); }
+.guts h3 { margin-top: 32px; }
+.guts section > p, .guts section div > p, .guts li { max-width: 68ch; line-height: 1.6; }
+.guts ul li { margin: 10px 0; }
+.toc { display: flex; flex-wrap: wrap; gap: 0 20px; border-block: 1px solid var(--line); }
+.toc a { padding: 12px 0; font-weight: 700; font-size: var(--t-s); }
+
+.flow { overflow-x: auto; margin: 20px 0; }
+.flow svg { display: block; width: 100%; min-width: 760px; }
+.flow rect { fill: var(--card); } .flow .ai rect { fill: var(--tx); } .flow .out rect { fill: var(--card2); }
+.flow .t { fill: var(--tx); font: 700 20px var(--display); } .flow .s { fill: var(--mut); font-size: 13px; }
+.flow .ai .t { fill: var(--ink); } .flow .ai .s { fill: #44605d; }
+.flow path { fill: none; stroke: var(--mut); stroke-width: 1.5; } .flow marker path { fill: var(--mut); stroke: none; }
+.flow .l { fill: var(--tx); font-size: 12.5px; paint-order: stroke; stroke: var(--bg); stroke-width: 6px; stroke-linejoin: round; }
+
+.path { list-style: none; counter-reset: n; padding: 0; margin: 20px 0; }
+.path li { counter-increment: n; display: grid; grid-template-columns: 48px 1fr auto; gap: 2px 8px; padding: 16px 0; border-top: 1px solid var(--line); max-width: none; }
+.path li::before { content: counter(n); font: 700 var(--t-xl)/1 var(--display); color: var(--mut); grid-row: span 2; }
+.path b { font: 700 var(--t-l)/1.2 var(--display); }
+.path p { margin: 0; color: var(--mut); grid-column: 2 / -1; }
+.by { font-weight: 700; font-size: var(--t-s); background: var(--tx); color: var(--ink); padding: 3px 8px; border-radius: var(--r-s); align-self: start; }
+.by.off { background: none; color: var(--mut); box-shadow: inset 0 0 0 1px var(--line); }
+.facts { display: flex; flex-wrap: wrap; gap: 16px 40px; margin: 24px 0; padding: 0; }
+.facts div { min-width: 90px; } .facts dt { color: var(--mut); font-size: var(--t-s); } .facts dd { margin: 0; font: 700 var(--t-2xl)/1.1 var(--display); }

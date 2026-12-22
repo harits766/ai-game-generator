@@ -11,7 +11,7 @@ from core.catalog import GAMES, MENU_GAMES, get_game
 from core.documents import from_text
 from core.generator import _clean_item, generate_rounds
 from core.rooms import TIMER_KEY, build_payload
-from scripts import menu_trend
+from scripts import menu_trend, monitor
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = from_text((ROOT / "samples" / "literasi_digital_hoaks.md").read_text(), name="materi", doc_type="md")
@@ -27,7 +27,9 @@ def test_fifteen_games_with_real_engines():
 
 
 def test_web_order_matches_data():
-    t = menu_trend.build(pd.read_csv(menu_trend.WEEKLY))
+    report = json.loads(monitor.OUT.read_text())
+    t = menu_trend.build(pd.read_csv(menu_trend.WEEKLY), report["next_week"] if report["in_use"] else None)
+    assert report["data"]["to"] == t["week"]
     web = json.loads(re.search(r"TREND = (\{.*\});", menu_trend.WEB.read_text(), re.S)[1])
     assert [r["engine"] for r in t["ranked"]] == [r["engine"] for r in web["ranked"]]
     assert [r["id"] for r in library.menu_trend()["ranked"]] == [r["id"] for r in t["ranked"]]

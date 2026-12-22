@@ -3,6 +3,8 @@ name: Refresh data + retrain + ground truth (mingguan)
 # Tiap Senin 08:00 WIB:
 # 1. Data Engineer : tarik Wikipedia Pageviews + Google Trends ID, ETL, fitur, 29 cek validasi (data_engineering/)
 # 2. ML Engineer   : latih ulang model tren (RQ1) + daya tarik (RQ2), skor library (data/ml/game_scores.csv)
+#    + model minat menu 15 game yang dipakai produk (scripts/monitor.py): backtest, data drift, model drift.
+#      Hasilnya web/jeroan/monitor.json, dibaca halaman jeroan dan Admin > Pantau model.
 # 3. PM & QA       : regenerate docs/GROUND_TRUTH.md (Top-3 masih sama? backtest, integritas) + pytest
 # Hasilnya dibuka jadi Pull Request `data-refresh/<tanggal>` -> main, ga push langsung ke main.
 # Butuh setting repo: Settings > Actions > General > Workflow permissions = Read and write
@@ -30,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-      - run: pip install -r requirements-dev.txt -r data_engineering/requirements.txt
+      - run: pip install uv && uv pip install --system -r requirements-dev.txt -r data_engineering/requirements.txt
       - name: "Data Engineer: tarik data + ETL + fitur + validasi"
         timeout-minutes: 25
         run: python data_engineering/run_pipeline.py
@@ -44,24 +46,29 @@ jobs:
           python scripts/train_model.py
           python scripts/train_appeal_model.py
           python scripts/score_library.py
-      - name: "Menu 15 game: urutan dari pageviews Wikipedia"
+      - name: "Menu 15 game: tarik Wikipedia, latih model, cek drift, urutin"
         run: python scripts/menu_trend.py --fetch
       - name: "PM & QA: ground truth + tes"
         run: |
           python scripts/update_ground_truth.py
           python -m pytest -q
-      - name: Buka PR data baru ke main
+      - name: Buka PR data baru ke main (dari branch lain - commit ke branch itu)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data_engineering/data data_engineering/reports data_engineering/catalog/GAME_CATALOG.md models data/ml docs web/js/trend.js
+          git add data_engineering/data data_engineering/reports data_engineering/catalog/GAME_CATALOG.md models data/ml docs web/js/trend.js web/jeroan/monitor.json
           if git diff --cached --quiet; then echo "Ga ada data baru"; exit 0; fi
+          if [ "$GITHUB_REF_NAME" != main ]; then
+            git commit -m "data: refresh + retrain + ground truth $(date -u +%F)"
+            git push origin "HEAD:$GITHUB_REF_NAME"
+            exit 0
+          fi
           BR="data-refresh/$(date -u +%F)"
           git checkout -b "$BR"
           git commit -m "data: refresh mingguan + retrain + ground truth $(date -u +%F)"
           git push -u origin "$BR"
           gh pr create --base main --head "$BR" \
             --title "data: refresh mingguan $(date -u +%F)" \
-            --body "Refresh otomatis: data (Wikipedia + Google Trends ID) -> validasi -> retrain model -> skor library -> ground truth. Cek \`data_engineering/reports/validation_report.json\` dan \`docs/GROUND_TRUTH.md\` sebelum merge."
+            --body "Refresh otomatis: data (Wikipedia + Google Trends ID) -> validasi -> retrain model -> cek drift -> skor library -> ground truth. Cek \`data_engineering/reports/validation_report.json\` dan \`docs/GROUND_TRUTH.md\` sebelum merge."

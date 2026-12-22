@@ -5,6 +5,7 @@ import { GAMES } from './games/index.js';
 import { AVATARS, GM_LINES } from './data.js';
 import { useContent, useCustom } from './content.js';
 import { STUDIO_URL, API_URL } from './config.js';
+import { askRating, ratingActs, ratingHtml, ratingSig } from './feedback.js';
 
 const qs = new URLSearchParams(location.search);
 const MOCK = qs.has('mock');
@@ -314,6 +315,9 @@ function subscribe() {
   }, 8));
 }
 
+const betweenGames = (st) => ['menu', 'board'].includes(st.g);
+const redraw = () => { S.lastPsig = ''; renderMain(); };
+
 function onStage(st) {
   const prev = S.stage;
   S.stage = st;
@@ -324,6 +328,7 @@ function onStage(st) {
     S.inUnsub = db.on(room('in/' + st.k), (v) => { if (S.inKey !== st.k) return; S.inputs = v || {}; renderMain(); });
     if (S.isHost && prev && prev.k) db.remove(room('in/' + prev.k));
   }
+  if (prev && !betweenGames(prev) && betweenGames(st) && GAMES[prev.g] && !MOCK) askRating(GAMES[prev.g]);
   const g = GAMES[st.g];
   if (g && g.fx) { try { g.fx(ctx(), prev); } catch (e) { console.error(e); } }
   if (S.isHost) renderTop();
@@ -390,21 +395,22 @@ function doRender() {
   if (!el || !S.stage) return;
   const C = ctx();
   const g = GAMES[C.stage.g] || GAMES.menu;
+  const rating = betweenGames(C.stage) ? ratingHtml() : '';
   try {
     if (S.isHost) {
       const tbtn = g.timers && ['intro', 'pick', 'setup'].includes(C.stage.phase) && !(g.id === 'gso' && C.stage.phase === 'pick')
         ? `<div class="row center"><button class="btn sm" data-act="timers">Atur timer ${esc(g.name)} sebelum mulai</button></div>` : '';
       calm(el, C);
-      renderKeep(el, `<div class="game g-${g.id}">${g.host(C)}${tbtn}</div>`);
+      renderKeep(el, `<div class="game g-${g.id}">${g.host(C)}${tbtn}${rating}</div>`);
       g.hostMount && g.hostMount(el, C);
     } else {
       // Player screens re-render only when what they show actually changes (keeps sliders/typing smooth).
-      const sig = JSON.stringify([C.stage.endsAt, C.stage.times, C.stage.at]) + (g.psig ? g.psig(C) : JSON.stringify([C.stage, C.secret, C.me && C.me.team, C.mine === undefined, C.plist.length]));
+      const sig = JSON.stringify([C.stage.endsAt, C.stage.times, C.stage.at]) + (rating && ratingSig()) + (g.psig ? g.psig(C) : JSON.stringify([C.stage, C.secret, C.me && C.me.team, C.mine === undefined, C.plist.length]));
       if (sig !== S.lastPsig || el.dataset.g !== C.stage.k) {
         S.lastPsig = sig;
         el.dataset.g = C.stage.k;
         calm(el, C);
-        renderKeep(el, `<div class="game g-${g.id}">${g.player(C)}</div>`);
+        renderKeep(el, `<div class="game g-${g.id}">${g.player(C)}${rating}</div>`);
         g.playerMount && g.playerMount(el, C);
       } else if (g.pupdate) g.pupdate(el, C);
     }
@@ -536,8 +542,9 @@ async function onClick(e) {
     allTimers: () => { S.overlay = 'timers_all'; renderOverlay(); },
     swapTeam: () => { const p = S.players[arg]; db.set(room(`players/${arg}/team`), p.team === 'A' ? 'B' : 'A'); },
     kick: () => { if (confirm(`Keluarin ${S.players[arg]?.name}?`)) db.remove(room('players/' + arg)); },
+    ...ratingActs(S.code, redraw),
   };
-  if (global[act]) return global[act]();
+  if (global[act]) return global[act](arg);
   const C = ctx();
   const g = GAMES[C.stage.g] || GAMES.menu;
   const fn = (S.isHost ? g.hostActs : g.playerActs) || {};
