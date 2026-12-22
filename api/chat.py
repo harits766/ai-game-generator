@@ -229,6 +229,19 @@ def answer(user_id: str, body: ChatIn) -> Iterator[dict]:
     return _run(Tools(body, own), history, body.material, left, ai_ok and bool(provider_names()))
 
 
+def single(lines: Iterator[dict]) -> dict:
+    """Jawaban bentuk lama: satu JSON dengan satu usulan. Dipakai tab atau halaman yang belum kebagian versi baru."""
+    out = list(lines)[-1]["done"]
+    p = out["proposal"]
+    if not p or p["kind"] != "games":
+        return out
+    first, *others = p["games"]
+    rest = ", ".join(g["name"] for g in others)
+    reply = f"{out['reply']} Paling cocok {first['name']}: {first['why'].rstrip('.')}." + (f" Pilihan lain: {rest}." if rest else "")
+    return {**out, "reply": reply, "proposal": {**{k: p[k] for k in FIELDS}, "kind": "room",
+                                               **{k: first[k] for k in ("game_id", "name", "desc")}}}
+
+
 def _run(tools: Tools, history: list[dict], material: str, left: int, use_ai: bool) -> Iterator[dict]:
     end, text, steps = None, "", 0
     if use_ai:

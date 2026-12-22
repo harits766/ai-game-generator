@@ -37,6 +37,7 @@ function notice(text, bad = false) {
 async function api(path, { method = 'GET', json, body, blob, onLine } = {}) {
   const headers = {};
   if (auth?.currentUser) headers.Authorization = 'Bearer ' + (await auth.currentUser.getIdToken());
+  if (onLine) headers.Accept = 'application/x-ndjson';
   if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
   let r;
   try { r = await fetch(API_URL + '/api' + path, { method, headers, body }); } catch { throw new Error('Server ga bisa dihubungi. Cek internet lu terus coba lagi.'); }
