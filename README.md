@@ -28,7 +28,7 @@ dipilih dari tren nyata dan kontennya dibikin otomatis dari materi acara.
  data_engineering/ ─▶ scripts/train_*.py ─▶ data/ml/game_scores.csv     Firebase Realtime Database (Spark, gratis)
  (GitHub Actions tiap Senin, hasil lewat PR)                               ▲         ▲
                                                                            │         │ listener per path
-             ┌──────────── Web arena (web/, Netlify, tanpa build) ──────┐  │         │ timer pakai jam server
+             ┌──────────── Web arena (web/, Firebase, tanpa build) ─────┐  │         │ timer pakai jam server
              │ laptop host: ?r=KODE&host=1&t=TOKEN   (host-authoritative)│──┘         │
              │ HP peserta : ?r=KODE  (scan QR)                          │────────────┘
              └──────────────────────────────────────────────────────────┘
@@ -153,7 +153,7 @@ di browser yang sama (tab beda, tambah `&as=1`, `&as=2` biar identitasnya beda).
 
 ## Deploy gratis
 
-Panduan langkah demi langkah: **[docs/SETUP.md](docs/SETUP.md)** (Firebase Spark, Netlify, Streamlit Community Cloud).
+Panduan langkah demi langkah: **[docs/SETUP.md](docs/SETUP.md)** (Firebase Spark, Streamlit Community Cloud).
 
 ## Struktur
 
@@ -172,7 +172,7 @@ models/, data/ml/       model terlatih + laporan + skor library
 docs/                   GROUND_TRUTH.md + riwayat, SETUP.md
 notebooks/              capstone_analysis.ipynb (data, EDA, RQ1, RQ2, ranking, GenAI)
 database.rules.json     rules Firebase RTDB (login anonim, cuma host yang ngubah room; tes: tests/test_firebase_rules.py)
-netlify.toml            deploy web arena (folder web/)
+firebase.json           rules database + deploy web arena (folder web/)
 .github/workflows/      refresh data + retrain + ground truth tiap Senin (buka PR)
 ```
 

@@ -1,4 +1,12 @@
 {
   "database": { "rules": "database.rules.json" },
-  "emulators": { "database": { "port": 9000 }, "ui": { "enabled": false } }
+  "hosting": {
+    "site": "sigmagenk",
+    "public": "web",
+    "trailingSlash": true,
+    "headers": [
+      { "source": "**/*.@(js|css|html|json)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300" }] }
+    ]
+  },
+  "emulators": { "database": { "port": 9000 }, "hosting": { "port": 5055 }, "ui": { "enabled": false } }
 }

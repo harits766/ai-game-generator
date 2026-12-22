@@ -2,7 +2,7 @@
 
 Sisi admin (monitoring, tren, ground truth, model) ada di app terpisah: admin_app.py.
 
-Game-nya dimainkan di web arena (folder web/, Netlify + Firebase), bukan di Streamlit.
+Game-nya dimainkan di web arena (folder web/, Firebase), bukan di Streamlit.
 Link room lama (?room=...) diarahkan ke web arena.
 
 Sejak studio berlogin jalan di web arena, app ini ditutup buat umum dan cuma nampilin link ke sana.
@@ -26,7 +26,7 @@ if st.query_params.get("room"):
 if _secret("STUDIO_OPEN") != "1":
     st.title("Studio pindah ke Sigmagenk Arena")
     st.write("Bikin game buat acara lu sekarang dari studio baru. Login pakai akun Google.")
-    st.link_button("Buka studio baru", "https://ai-game-arena-capstone.netlify.app/studio/", type="primary")
+    st.link_button("Buka studio baru", "https://sigmagenk.web.app/studio/", type="primary")
     st.stop()
 
 from ui import studio  # noqa: E402

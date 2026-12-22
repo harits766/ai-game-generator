@@ -480,7 +480,7 @@ def page_model():
 | **Data Engineer** | `data_engineering/`: tarik Wikipedia Pageviews + Google Trends ID + BGG, ETL, fitur (`trend_panel`, `bgg_appeal`, `game_profiles`, `feature_spec.json`), 29 cek validasi, EDA, refresh tiap Senin lewat PR |
 | **ML Engineer** | `scripts/train_model.py` (RQ1: 2 baseline + 5 model), `scripts/train_appeal_model.py` (RQ2: baseline + 4 model), `scripts/score_library.py` -> `data/ml/game_scores.csv`, `notebooks/capstone_analysis.ipynb` |
 | **GenAI Engineer** | `core/agent.py` + `core/lc_agent.py` (LangChain agent, 7 tools, guardrail), `core/generator.py` (chain konten 5 jenis), chain desainer game custom, `core/llm.py` (Gemini -> OpenAI -> offline, rate limit) |
-| **App Developer** | Streamlit studio (`app.py`, `ui/`) + web arena realtime (`web/`, Firebase RTDB, Netlify) |
+| **App Developer** | Streamlit studio (`app.py`, `ui/`) + web arena realtime (`web/`, Firebase RTDB + Hosting) |
 | **PM & QA** | `tests/` (pytest), ground truth mingguan (`docs/GROUND_TRUTH.md`), aturan kunci (`core/config.py`, `core/rules.py`) |
 
 **Alur sistem**

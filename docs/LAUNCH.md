@@ -5,7 +5,7 @@ Studio berbayar baru kebuka setelah langkah 4.
 
 | Bagian | Tempat | Biaya awal |
 |---|---|---|
-| Studio host + arena | Netlify (`web/`) | Rp0 |
+| Studio host + arena | Firebase Hosting (`web/`) | Rp0 |
 | API | Railway Free, dari `Dockerfile` | Rp0 tanpa kartu (jatah $5/bulan, tidur setelah 5-10 menit sepi; jatah habis = mati sampai bulan depan) |
 | Database akun & pembayaran | Neon Postgres | Rp0 |
 | Login + room realtime | Firebase Spark | Rp0 (maks 100 HP/laptop nyambung barengan, total semua room) |
@@ -14,7 +14,7 @@ Studio berbayar baru kebuka setelah langkah 4.
 ## 1. Login Google
 Firebase Console, project `ai-game-arena-capstone`, menu Authentication:
 - **Sign-in method**: Enable **Google**. Anonymous tetap nyala (dipakai pemain).
-- **Settings > Authorized domains**: tambah domain Netlify.
+- **Settings > Authorized domains**: `sigmagenk.web.app`.
 
 Nambah provider lain: Enable di sini, lalu tambahin namanya ke `LOGIN_PROVIDERS` di `web/js/config.js`.
 
@@ -36,7 +36,8 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 - `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Kalau belum ada, tombol beli jadi "segera dibuka".
 - `MIDTRANS_PRODUCTION`: `0`
 - `ADMIN_EMAILS`: akun Google yang boleh buka halaman admin, pisah pakai koma
-- `WEB_URL`: `https://ai-game-arena-capstone.netlify.app`
+- `WEB_URL`: `https://sigmagenk.web.app`
+- `ALLOWED_ORIGINS` (opsional, bawaannya sama dengan `WEB_URL`): dipisah koma kalau ada lebih dari satu alamat
 - `FIREBASE_PROJECT_ID`: `ai-game-arena-capstone`
 - `FIREBASE_DB_URL`: sama dengan `databaseURL` di `web/js/config.js`
 - `GEMINI_MODEL`: `gemini-3.5-flash-lite`, `GEMINI_FALLBACK_MODEL`: `gemini-3.8-flash`
@@ -49,7 +50,9 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 Cek `https://ai-game-generator-production.up.railway.app/api/health` balikin `{"ok":true}`.
 
 ## 4. Nyalain studio
-Isi `API_URL` dan `SUPPORT_WA` di `web/js/config.js`, push. Kalau domain web ganti, ubah juga `WEB_URL` di Railway.
+Isi `API_URL` dan `SUPPORT_WA` di `web/js/config.js`, push. Kalau domain web ganti: tambah domainnya di Firebase (Authorized domains), `WEB_URL`, dan `ALLOWED_ORIGINS` di Railway.
+
+Web di-deploy `.github/workflows/deploy-web.yml` ke Firebase Hosting tiap `web/` di main berubah. GitHub masuk pakai Workload Identity Federation: cuma branch main repo ini yang boleh, dan izinnya cuma Hosting.
 
 ## 5. QRIS manual
 Login di studio pakai akun yang ada di `ADMIN_EMAILS`, klik **Admin**, terus upload gambar QRIS merchant. Begitu
@@ -80,7 +83,7 @@ Sebelum terima uang beneran:
 - `COMMERCIAL_MODE=1` (default di Docker): ranking game cuma pakai pageviews Wikipedia. Data BoardGameGeek ga boleh
   dipakai komersial, jadi model daya tarik ga ikut.
 - Urutan menu 15 game (`scripts/menu_trend.py`) juga cuma dari Wikipedia. Diperbarui tiap Senin lewat PR `data-refresh/...`,
-  dan merge PR itu bikin web ke-deploy ulang di Netlify.
+  dan merge PR itu bikin web ke-deploy ulang.
 - Batas pemain dicek di browser peserta waktu join. Host yang jago ngoprek masih bisa nembus; kuota room dan game
   custom dicek di server.
 
