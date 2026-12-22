@@ -216,7 +216,11 @@ def _clean_item(kind: str, it: dict) -> dict | None:
             opts = [_short(o, 60) for o in it.get("options") or it.get("o") or []][:4]
             a = int(it.get("answer_index", it.get("a")))
             if q and len(opts) == 4 and all(opts) and len(set(o.lower() for o in opts)) == 4 and 0 <= a < 4:
-                return {"q": q, "o": opts, "a": a}
+                right = opts[a]
+                # model sering naruh jawaban di A walaupun diminta ngacak. "Semua benar" dkk harus tetap di tempatnya.
+                if not any(re.match(r"(semua|kedua|keduanya|tidak ada|bukan) ", o.lower() + " ") for o in opts):
+                    random.shuffle(opts)
+                return {"q": q, "o": opts, "a": opts.index(right)}
         elif kind == "tabu":
             w = _short(it.get("word") or it.get("w"), 30)
             ban = [_short(b, 24) for b in (it.get("banned") or it.get("ban") or []) if _short(b, 24)]

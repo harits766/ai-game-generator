@@ -96,6 +96,11 @@ def test_clean_item_rejects_broken_llm_output():
     assert _clean_item("quiz", {"q": "x?", "options": ["a", "b", "c"], "answer_index": 0}) is None
     assert _clean_item("quiz", {"q": "x?", "options": ["a", "a", "b", "c"], "answer_index": 0}) is None
     assert _clean_item("quiz", {"q": "x?", "options": list("abcd"), "answer_index": 7}) is None
+    made = [_clean_item("quiz", {"q": "x?", "options": list("abcd"), "answer_index": 0}) for _ in range(200)]
+    assert all(m["o"][m["a"]] == "a" for m in made)
+    assert min(sum(m["a"] == i for m in made) for i in range(4)) > 20       # posisi jawaban ga numpuk di A
+    keep = {"q": "x?", "options": ["a", "b", "c", "Semua benar"], "answer_index": 3}
+    assert _clean_item("quiz", keep)["o"] == keep["options"]
     assert _clean_item("undercover", {"civilian": "Kopi", "undercover": "kopi"}) is None
     assert _clean_item("tabu", {"word": "Daur ulang", "banned": ["sampah", "plastik", "Daur ulang", "olah"]}) == \
         {"w": "Daur ulang", "ban": ["sampah", "plastik", "olah"]}
