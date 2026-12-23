@@ -1,12 +1,13 @@
-# Netlify cuma nge-host web arena (folder web/, statis, tanpa build).
-# Studio Streamlit di-deploy terpisah (Streamlit Community Cloud).
+# Alamat lama (ai-game-arena-capstone.netlify.app). Webnya sekarang di Firebase Hosting, https://sigmagenk.web.app
+# (lihat firebase.json). Situs Netlify ini cuma nerusin semua link lama, termasuk link room.
 [build]
   publish = "web"
   command = ""
-  # Skip deploy (hemat kredit build) kalau yang berubah bukan web/ (mis. refresh data mingguan, README).
-  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- web/ netlify.toml"
+  # Deploy cuma kalau file ini berubah, soalnya tiap deploy motong 15 kredit.
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- netlify.toml"
 
-[[headers]]
-  for = "/js/*"
-  [headers.values]
-    Cache-Control = "public, max-age=300"
+[[redirects]]
+  from = "/*"
+  to = "https://sigmagenk.web.app/:splat"
+  status = 301
+  force = true

@@ -17,7 +17,7 @@
     <header class="shead"><a class="brand" href="../">Sigmagenk Arena</a><a class="btn sm" href="../studio/">Buka studio</a></header>
     <h1>Dari data mentah sampai game di HP lu</h1>
     <p class="lead">Halaman ini ngebuka jeroannya: data diambil dari mana, model dilatih gimana, AI kepakai di bagian mana, dan penilaian pemain balik lagi ke mana.</p>
-    <nav class="toc" aria-label="Isi halaman"><a href="#sistem">Sistem</a><a href="#room">Satu room</a><a href="#data">Data</a><a href="#model">Model</a><a href="#drift">Drift</a><a href="#feedback">Penilaian</a></nav>
+    <nav class="toc" aria-label="Isi halaman"><a href="#sistem">Sistem</a><a href="#rekomendasi">Rekomendasi</a><a href="#room">Satu room</a><a href="#data">Data</a><a href="#model">Model</a><a href="#drift">Drift</a><a href="#feedback">Penilaian</a></nav>
 
     <section id="sistem">
       <h2>Siapa nyambung ke siapa</h2>
@@ -26,12 +26,29 @@
       <p class="muted">HP peserta login anonim. Aturan di Firebase yang mastiin orang cuma bisa nulis jawabannya sendiri, dan kata rahasia cuma kebaca pemiliknya.</p>
     </section>
 
+    <section id="rekomendasi">
+      <h2>Tiga game itu milihnya gimana</h2>
+      <p>Host cukup cerita acaranya di chat. Kode yang nyaring dan ngasih skor semua game, terus AI milih 3 yang paling pas sama suasananya dan nulis alasannya.</p>
+      <div class="flow" data-flow="rekomendasi"></div>
+      <ol class="path">
+        <li><b>Kebutuhan acara dibaca</b><span class="by">AI</span><p>Dari kalimat host diambil jumlah orang, durasi, jenis acara, dan topik soal. Yang ga disebut diisi dari form di bawah chat. Kalau host cuma nyapa, AI nanya satu hal dulu.</p></li>
+        <li><b>Tiga sumber dicek barengan</b><span class="by off">Kode</span><p>AI manggil cari_game buat nyaring dan ngurutin, cek_tren buat minat mingguan, dan cek_penilaian buat nilai dari pemain. Langkah yang muncul di layar host itu tool yang beneran jalan.</p></li>
+        <li><b>Yang ga muat dibuang</b><span class="by off">Kode</span><p>Tiap game punya batas jumlah pemain. Di luar batas itu langsung gugur, sebagus apa pun skornya.</p></li>
+        <li><b>Sisanya dikasih skor</b><span class="by off">Kode</span><p>55% dari kecocokan acara, 45% dari tren mingguan. Penilaian pemain ngegeser paling banyak 0,1 poin, dan baru dihitung kalau datang dari minimal 2 room.</p></li>
+        <li><b>Tiga game dipilih</b><span class="by">AI</span><p>AI dapet game yang udah urut beserta cara main, seberapa banyak ngobrolnya, dan alasan cocoknya. Dia boleh ngelewatin urutan kalau suasananya lebih pas, misalnya host minta yang santai buat orang yang belum saling kenal.</p></li>
+        <li><b>Pilihannya dicek lagi</b><span class="by off">Kode</span><p>Game yang ga ada, ga muat, atau baru aja ditolak host dibuang. Kalau sisanya kurang dari 3, ditambal dari urutan skor teratas.</p></li>
+        <li><b>Host yang mutusin</b><span class="by off">Kode</span><p>Tiga kartu muncul beserta alasannya. Room baru dibuat setelah host pencet tombolnya, jadi ngobrol doang ga motong kuota room.</p></li>
+      </ol>
+      <p>Kalau semua AI lagi penuh atau mati, angka dan kata kunci di pesan host dibaca pakai aturan biasa. Penyaring dan skornya tetap sama, jadi host tetap dapet 3 game selama kebutuhannya kebaca.</p>
+      <h3>Coba lihat hitungannya</h3>
+      <div id="recbox"><p class="muted">Memuat angka...</p></div>
+    </section>
+
     <section id="room">
       <h2>Satu room dibikin gimana</h2>
       <p>AI cuma dipakai di langkah yang butuh ngerti bahasa. Milih urutan, ngitung kuota, dan ngecek aturan pakai kode biasa, biar cepat, murah, dan hasilnya selalu sama.</p>
       <ol class="path">
-        <li><b>Host cerita acaranya</b><span class="by">AI</span><p>Agent LangChain manggil tools buat nyaring game, ngecek tren, dan ngecek penilaian pemain, terus milih 3 game beserta alasannya. Biasanya 2 panggilan AI per pesan, maksimal 4. Kalau dia ngarang game, diganti rekomendasi teratas.</p></li>
-        <li><b>Game diurutin</b><span class="by off">Kode</span><p>Tren mingguan, kecocokan jumlah orang dan jenis acara, terus digeser dikit sama penilaian pemain.</p></li>
+        <li><b>Host milih gamenya</b><span class="by">AI</span><p>Lewat chat, agent LangChain ngusulin 3 game. Biasanya 2 panggilan AI per pesan, maksimal 4. <a href="#rekomendasi">Cara milihnya ada di atas</a>. Host juga bisa milih sendiri dari menu tanpa AI.</p></li>
         <li><b>Materi dipotong dan dicari</b><span class="by off">Kode</span><p>PDF atau teks dipotong per 700 karakter. TF-IDF nyari 4 potongan yang paling nyambung sama topiknya, jadi AI ga dikirimin seluruh dokumen.</p></li>
         <li><b>Soal dibikin</b><span class="by">AI</span><p>LangChain maksa jawabannya ngikut skema Pydantic per jenis game. Urutannya Gemini, Gemini cadangan, terus OpenAI. Maksimal 2 putaran per room.</p></li>
         <li><b>Soal dicek satu-satu</b><span class="by off">Kode</span><p>Opsi dobel, kunci di luar pilihan, atau petunjuk yang nyebut jawabannya langsung dibuang. Yang kurang ditambal generator tanpa AI.</p></li>
