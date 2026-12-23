@@ -30,6 +30,12 @@ from core.config import MENU_TREND  # noqa: E402
 
 WEEKLY = ROOT / "data_engineering" / "data" / "menu" / "wiki_weekly.csv"
 WEB = ROOT / "web" / "js" / "trend.js"
+EXAMPLES = ROOT / "web" / "jeroan" / "rekomendasi.json"
+SCENARIOS = {            # contoh hitungan di halaman jeroan, dihitung ulang tiap minggu pakai kode rekomendasi yang asli
+    "Kajian, 20 orang, 30 menit, bawa materi": {"players": 20, "duration_min": 30, "event_type": "kajian", "has_material": True},
+    "Kumpul keluarga, 6 orang, 20 menit": {"players": 6, "duration_min": 20, "event_type": "keluarga"},
+    "Acara kantor, 40 orang, 15 menit": {"players": 40, "duration_min": 15, "event_type": "kantor"},
+}
 STEADY = 0.10            # berubah di bawah 10% = "stabil"
 
 
@@ -72,6 +78,22 @@ def build(weekly: pd.DataFrame, pred: dict[str, float] | None = None) -> dict:
             "picks": [g["engine"] for g in MENU_GAMES if not g["wiki"]]}
 
 
+def examples(week: str) -> dict:
+    """Hitungan skor tiap game buat beberapa acara contoh, tanpa penilaian pemain."""
+    from core import library
+    library._cache.clear()               # urutan trennya barusan ditulis ulang
+    out = []
+    for name, need in SCENARIOS.items():
+        recs = library.recommend_menu(need)
+        kept = {r["game_id"] for r in recs}
+        out.append({"name": name, "need": need,
+                    "games": [{k: r[k] for k in ("name", "score", "trend_score", "fit", "factors")} for r in recs],
+                    "dropped": [{"name": g["name"], "min": g["min_players"], "max": g["max_players"]}
+                                for g in MENU_GAMES if g["id"] not in kept]})
+    return {"week": week, "trend_weight": library.TREND_WEIGHT, "fit_weight": library.FIT_WEIGHT, "fit_max": library.FIT_MAX,
+            "rating_max": library.RATING_MAX, "scenarios": out}
+
+
 def main() -> None:
     if "--fetch" in sys.argv:
         fetch()
@@ -84,6 +106,7 @@ def main() -> None:
     web = {"week": t["week"], "ranked": [{k: r[k] for k in ("rank", "engine", "dir")} for r in t["ranked"]], "picks": t["picks"]}
     WEB.write_text("// Dibuat otomatis oleh scripts/menu_trend.py, jangan diedit manual.\n"
                    f"export const TREND = {json.dumps(web, indent=1)};\n")
+    EXAMPLES.write_text(json.dumps(examples(t["week"]), ensure_ascii=False, separators=(",", ":")) + "\n")
     for r in t["ranked"]:
         print(f"{r['rank']:>2} {r['id']:<18} {r['score']:.3f} {r['views']:>6}/minggu {r['change']:+.0%} {r['dir']}")
 

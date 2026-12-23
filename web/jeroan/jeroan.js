@@ -1,4 +1,4 @@
-import { bars, columns, day, driftBars, modelLines, num, pct, sparks, status } from '../js/charts.js';
+import { bars, columns, day, driftBars, modelLines, num, pct, sparks, status, table } from '../js/charts.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -25,6 +25,18 @@ const FLOWS = {
       ['200,205 350,205', 'jawaban, skor', 275, 196], ['350,220 200,220', '', 0, 0], ['100,170 100,120 390,120 390,70', 'penilaian', 235, 112],
       ['200,385 350,385', 'web/', 275, 376], ['100,420 100,434 590,434 590,110 520,110 520,70', 'api/, tiap merge', 590, 300],
     ],
+  },
+  rekomendasi: {
+    size: [900, 366], label: 'Alur rekomendasi game dari pesan host, tiga tools, pilihan AI, pengecekan, sampai tiga kartu game',
+    boxes: [
+      ['a', 0, 90, 'Host cerita', 'Pesan chat + isi form'], ['b', 233, 90, 'Agent LangChain', 'Baca kebutuhan acaranya', 'ai'],
+      ['c', 467, 0, 'cari_game', 'Saring dan skor semua game'], ['d', 467, 90, 'cek_tren', 'Wikipedia, tiap Senin'], ['e', 467, 180, 'cek_penilaian', 'Nilai dari pemain'],
+      ['f', 700, 90, 'Agent milih 3', 'Plus alasan tiap game', 'ai'], ['g', 700, 274, 'Dicek kode', 'Ada, muat, ga ngulang'],
+      ['h', 467, 274, '3 kartu game', 'Muncul di chat', 'out'], ['i', 233, 274, 'Host pencet', 'Baru room dibuat', 'out'],
+    ],
+    arrows: [['200,125 233,125'], ['433,125 467,125'], ['450,125 450,35 467,35'], ['450,125 450,215 467,215'],
+      ['667,125 700,125'], ['667,35 683,35 683,110 700,110'], ['667,215 683,215 683,140 700,140'],
+      ['800,160 800,274'], ['700,309 667,309'], ['467,309 433,309'], ['567,344 567,364 100,364 100,160', 'minta yang lain', 100, 240]],
   },
   data: {
     size: [900, 270], label: 'Alur data mingguan dari Wikipedia sampai urutan menu',
@@ -102,6 +114,24 @@ function drift(m) {
     <p class="muted">Terakhir dihitung ${new Date(m.generated_at).toLocaleDateString('id-ID', { dateStyle: 'long' })}.</p>`;
 }
 
+// ---------------- contoh hitungan rekomendasi dari rekomendasi.json ----------------
+const FACTOR = { orang: (n) => `${n.players} orang pas`, durasi: () => 'waktunya mepet', event_type: (n) => `acara ${n.event_type}`, materi: (n, x) => (x > 1 ? 'bisa dari materi' : 'ga pakai materi') };
+
+function recommendation(d, at) {
+  const { need, games, dropped } = d.scenarios[at];
+  const fitPart = (g) => (d.fit_weight * Math.min(g.fit, d.fit_max)) / d.fit_max, trendPart = (g) => (d.trend_weight * g.trend_score) / 100;
+  const factors = (g) => g.factors.filter(([, x]) => x !== 1).map(([k, x]) => `${FACTOR[k](need, x)} ×${num(x, 2)}`).join(', ') || 'netral ×1';
+  const top = games[0], over = top.fit > d.fit_max;
+  return `<div class="pick" role="group" aria-label="Contoh acara">${d.scenarios.map((s, i) => `<button class="btn sm" data-scene="${i}" aria-pressed="${i === at}">${esc(s.name)}</button>`).join('')}</div>
+    <p>${dropped.length ? `${dropped.length} game gugur karena ga muat ${need.players} orang: ${dropped.map((g) => `${esc(g.name)} (${g.min} sampai ${g.max})`).join(', ')}.` : `Semua ${games.length} game muat buat ${need.players} orang.`} Skor paling tinggi 1.</p>
+    <div class="bars recs">${games.map((g) => `<div class="brow" title="${esc(g.name)}: cocok ${num(fitPart(g), 2)} + tren ${num(trendPart(g), 2)} = ${num(g.score, 2)}">
+      <span class="blabel">${esc(g.name)}</span><span class="btrack"><i style="width:${100 * fitPart(g)}%"></i><i class="trend" style="width:${100 * trendPart(g)}%"></i></span><span class="bval">${num(g.score, 2)}</span></div>`).join('')}</div>
+    <p class="legend"><span><i class="kfit"></i>Cocok sama acaranya</span><span><i class="ktrend"></i>Tren mingguan</span></p>
+    <p><b>Kenapa ${esc(top.name)} paling atas?</b> Kecocokannya ${top.factors.filter(([, x]) => x !== 1).map(([, x]) => num(x, 2)).join(' × ')} = ${num(top.fit, 2)}${over ? `, dibatasi ke ${num(d.fit_max, 1)}` : ''}. Dibagi ${num(d.fit_max, 1)} terus dikali 55% jadi ${num(fitPart(top), 2)}. Tren minggu ini ${num(top.trend_score / 100, 2)} dikali 45% jadi ${num(trendPart(top), 2)}. Totalnya ${num(top.score, 2)}.</p>
+    <details class="datatable"><summary>Lihat angka semua game</summary>${table(['Game', 'Pengali kecocokan', 'Cocok', 'Tren', 'Skor'], games.map((g) => [g.name, factors(g), num(fitPart(g), 2), num(trendPart(g), 2), num(g.score, 2)]))}</details>
+    <p class="muted">Dihitung pakai kode yang sama kayak di studio, dari tren minggu ${day(d.week, true)}, tanpa penilaian pemain. Pengali jenis acara masih ditentuin manual, bukan hasil belajar dari data. Game tanpa data tren dapet 0 di bagian tren. Tiga kartu di chat bisa beda dari tiga teratas di sini, soalnya AI juga ngelihat suasana yang diminta host.</p>`;
+}
+
 const set = (id, html) => { document.getElementById(id).innerHTML = html; };
 try {
   const r = await fetch('monitor.json', { cache: 'no-cache' });
@@ -111,4 +141,19 @@ try {
 } catch (e) {
   console.error(e);
   ['eda', 'modelbox', 'driftbox'].forEach((id) => set(id, '<p>Angkanya gagal dimuat. Coba muat ulang halaman ini.</p>'));
+}
+try {
+  const r = await fetch('rekomendasi.json', { cache: 'no-cache' });
+  if (!r.ok) throw new Error(r.status);
+  const d = await r.json(), show = (i) => set('recbox', recommendation(d, i));
+  show(0);
+  document.getElementById('recbox').addEventListener('click', (e) => {
+    const i = e.target.closest('[data-scene]')?.dataset.scene;
+    if (i == null) return;
+    show(+i);
+    document.querySelector(`[data-scene="${i}"]`).focus();
+  });
+} catch (e) {
+  console.error(e);
+  set('recbox', '<p>Angkanya gagal dimuat. Coba muat ulang halaman ini.</p>');
 }

@@ -36,6 +36,17 @@ def test_web_order_matches_data():
     assert {r["engine"] for r in web["ranked"]} | set(web["picks"]) == {g["engine"] for g in MENU_GAMES}
 
 
+def test_jeroan_examples_match_the_real_recommender():
+    saved = json.loads(menu_trend.EXAMPLES.read_text())
+    assert saved == json.loads(json.dumps(menu_trend.examples(library.menu_trend()["week"])))
+    for s in saved["scenarios"]:
+        assert len(s["games"]) + len(s["dropped"]) == 15 and len(s["games"]) >= 3
+        assert all(not d["min"] <= s["need"]["players"] <= d["max"] for d in s["dropped"])
+        for g in s["games"]:
+            score = saved["trend_weight"] * g["trend_score"] / 100 + saved["fit_weight"] * min(g["fit"], saved["fit_max"]) / saved["fit_max"]
+            assert g["score"] == pytest.approx(score, abs=0.002)
+
+
 def test_one_week_spike_does_not_decide_order():
     d = pd.read_csv(menu_trend.WEEKLY)
     last = d["week"].max()

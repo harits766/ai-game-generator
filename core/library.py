@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 import json
+import math
 import re
 import threading
 import uuid
@@ -378,7 +379,8 @@ def recommend_menu(params: dict, k: int = 15, ratings: dict[str, tuple[float, in
     ratings = {game_id: (rata-rata 1-5, jumlah)} dari pemain, dipakai buat ngegeser urutan sedikit.
     """
     ranked = {r["id"]: r for r in menu_trend()["ranked"]}
-    recs = recommend(params, k, games=list(MENU_GAMES), pred={gid: r["score"] for gid, r in ranked.items()})
+    recs = recommend(params, k, games=list(MENU_GAMES), pred={gid: r["score"] for gid, r in ranked.items()},
+                     rt=pd.DataFrame())           # log request itu punya studio lama, bukan pemain produk ini
     for r in recs:
         t = ranked.get(r["game_id"])
         r["reasons"] = [x for x in r["reasons"] if x not in (RISING, NEUTRAL)]
@@ -396,13 +398,15 @@ def recommend_menu(params: dict, k: int = 15, ratings: dict[str, tuple[float, in
     return sorted(recs, key=lambda r: -r["score"])
 
 
+TREND_WEIGHT, FIT_WEIGHT, FIT_MAX = 0.45, 0.55, 1.8      # kecocokan acara lebih nentuin daripada tren
 RISING, NEUTRAL = "lagi naik daun minggu ini", "cocok sama parameter acara"
 
 
-def recommend(params: dict, k: int = 3, games: list[dict] | None = None, pred=None) -> list[dict]:
+def recommend(params: dict, k: int = 3, games: list[dict] | None = None, pred=None,
+              rt: pd.DataFrame | None = None) -> list[dict]:
     games = active_games() if games is None else games
     pred = compute_scores().set_index("game_id")["score"] if pred is None else pred
-    rt = load_runtime_requests()
+    rt = load_runtime_requests() if rt is None else rt
     players = int(params.get("players") or 10)
     duration = int(params.get("duration_min") or 20)
     has_material = bool(params.get("has_material"))
@@ -413,30 +417,32 @@ def recommend(params: dict, k: int = 3, games: list[dict] | None = None, pred=No
             continue
         reasons = []
         demand = float(pred.get(g["id"], 0))
-        fit = 1.0
+        factors = []            # (nama, pengali), ditampilin di halaman jeroan
         if base["ideal_min"] <= players <= base["ideal_max"]:
-            fit *= 1.15
+            factors.append(("orang", 1.15))
             reasons.append(f"pas buat {players} orang")
         if duration < base["duration_min"]:
-            fit *= 0.75
+            factors.append(("durasi", 0.75))
         for col in ("event_type", "location", "topic", "mode"):
             v = params.get(col)
             if v:
                 lift = _affinity(g, col, v, rt)
-                fit *= float(np.clip(lift, 0.6, 1.6)) ** (1.0 if col == "event_type" else 0.5)
+                factors.append((col, float(np.clip(lift, 0.6, 1.6)) ** (1.0 if col == "event_type" else 0.5)))
                 if col == "event_type" and lift > 1.15:
                     reasons.append(f"cocok buat acara {v}")
         if has_material:
-            fit *= 1.25 if base["from_material"] else 0.8
+            factors.append(("materi", 1.25 if base["from_material"] else 0.8))
             if base["from_material"]:
                 reasons.append("kontennya bisa dibikin dari materi lu")
         if g.get("custom"):
             reasons.append("game custom di slot ke-6")
         if demand >= 0.6:
             reasons.append(RISING)
-        score = 0.45 * demand + 0.55 * min(fit, 1.8) / 1.8
+        fit = math.prod(x for _, x in factors)
+        score = TREND_WEIGHT * demand + FIT_WEIGHT * min(fit, FIT_MAX) / FIT_MAX
         res.append({"game_id": g["id"], "name": g["name"], "base_game": base["id"], "score": round(score, 3),
-                    "trend_score": round(100 * demand, 1), "reasons": reasons or [NEUTRAL]})
+                    "trend_score": round(100 * demand, 1), "fit": round(fit, 3), "factors": factors,
+                    "reasons": reasons or [NEUTRAL]})
     return sorted(res, key=lambda r: -r["score"])[:k]
 
 
