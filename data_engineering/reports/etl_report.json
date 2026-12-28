@@ -3,16 +3,16 @@
     "rows": 5
   },
   "wiki": {
-    "raw_rows": 8943,
+    "raw_rows": 9015,
     "zero_days_filled": 57,
-    "incomplete_article_weeks_dropped": 12,
+    "incomplete_article_weeks_dropped": 0,
     "weeks_with_missing_article": 0,
-    "clean_rows": 1070
+    "clean_rows": 1080
   },
   "gtrends": {
-    "raw_rows": 1080,
+    "raw_rows": 1090,
     "partial_rows_dropped": 10,
-    "clean_rows": 1070
+    "clean_rows": 1080
   },
   "bgg": {
     "raw_rows": 4601,
