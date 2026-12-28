@@ -1,6 +1,6 @@
 // Dibuat otomatis oleh scripts/menu_trend.py, jangan diedit manual.
 export const TREND = {
- "week": "2026-12-14",
+ "week": "2026-12-21",
  "ranked": [
   {
    "rank": 1,
@@ -9,13 +9,13 @@ export const TREND = {
   },
   {
    "rank": 2,
-   "engine": "frekuensi",
-   "dir": "turun"
+   "engine": "gelombang",
+   "dir": "naik"
   },
   {
    "rank": 3,
-   "engine": "gelombang",
-   "dir": "naik"
+   "engine": "frekuensi",
+   "dir": "turun"
   },
   {
    "rank": 4,
@@ -24,13 +24,13 @@ export const TREND = {
   },
   {
    "rank": 5,
-   "engine": "bingo",
-   "dir": "turun"
+   "engine": "gambar",
+   "dir": "naik"
   },
   {
    "rank": 6,
-   "engine": "gambar",
-   "dir": "naik"
+   "engine": "bingo",
+   "dir": "turun"
   },
   {
    "rank": 7,
@@ -44,13 +44,13 @@ export const TREND = {
   },
   {
    "rank": 9,
-   "engine": "tts",
-   "dir": "stabil"
+   "engine": "tabu",
+   "dir": "naik"
   },
   {
    "rank": 10,
-   "engine": "tabu",
-   "dir": "naik"
+   "engine": "tts",
+   "dir": "stabil"
   },
   {
    "rank": 11,
@@ -60,7 +60,7 @@ export const TREND = {
   {
    "rank": 12,
    "engine": "kibul",
-   "dir": "stabil"
+   "dir": "naik"
   }
  ],
  "picks": [
