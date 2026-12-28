@@ -26,7 +26,7 @@ from core.generator import generate_rounds
 from core.llm import chat_models, provider_names
 from core.rules import validate
 
-from . import billing, chat, entitlements, feedback, monitor, plans, qris, settings
+from . import billing, chat, entitlements, feedback, lynk, monitor, plans, qris, settings
 from .auth import admin_user, consented_user, current_user, guest
 from .db import Asset, ContentCheck, CustomGame, Grant, Order, Proof, Session, User, connect, now
 
@@ -86,7 +86,8 @@ def me(user: User = Depends(current_user)):
         "tickets": [{"id": g.id, "name": plans.PRODUCTS[g.product].name} for g in tickets],
         "orders": [{"id": o.id, "name": plans.PRODUCTS[o.product].name, "amount": o.amount, "status": o.status,
                     "created_at": o.created_at, "pay_url": o.pay_url if o.status == "pending" else "",
-                    "qris": o.payment_type == qris.METHOD, "note": notes.get(o.id, "")} for o in orders],
+                    "qris": o.payment_type == qris.METHOD, "lynk": o.payment_type == lynk.METHOD,
+                    "note": notes.get(o.id, "")} for o in orders],
         "custom_games": [g.spec for g in games],
     }
 
@@ -334,6 +335,21 @@ async def midtrans_webhook(request: Request):
     return await run_in_threadpool(_handle_notification, str(n["order_id"]))
 
 
+@app.post("/api/webhooks/lynk")
+async def lynk_webhook(request: Request):
+    raw = await request.body()
+    if not lynk.valid_signature(raw, request.headers.get("X-Lynk-Timestamp", ""),
+                                request.headers.get("X-Lynk-Signature-V2", "")):
+        raise HTTPException(403, "signature salah")
+    try:
+        n = json.loads(raw)
+    except ValueError as e:
+        raise HTTPException(400, "bukan JSON") from e
+    if not isinstance(n, dict):
+        raise HTTPException(400, "bentuknya salah")
+    return {"ok": True, "status": await run_in_threadpool(lynk.receive, n)}
+
+
 def _handle_notification(order_id: str) -> dict:
     with Session() as s:
         known = s.get(Order, order_id) is not None
@@ -342,7 +358,7 @@ def _handle_notification(order_id: str) -> dict:
     return {"ok": True, "status": billing.sync_order(order_id)}
 
 
-# ------------------------------------------------------------------ admin (pembayaran QRIS manual)
+# ------------------------------------------------------------------ admin (pembayaran)
 class NoteIn(BaseModel):
     note: str = Field("", max_length=200)
 
@@ -354,7 +370,24 @@ def admin_monitor(_: User = Depends(admin_user)):
 
 @app.get("/api/admin/orders")
 def admin_orders(_: User = Depends(admin_user)):
-    return {"orders": qris.admin_orders()}
+    return {"orders": qris.admin_orders(), "unmatched": lynk.unmatched()}
+
+
+class AssignIn(BaseModel):
+    email: str = Field(max_length=320)
+    product: str
+
+
+@app.post("/api/admin/lynk/{ref}/assign")
+def admin_lynk_assign(ref: str, body: AssignIn, _: User = Depends(admin_user)):
+    lynk.assign(ref, body.email, body.product)
+    return {"ok": True}
+
+
+@app.post("/api/admin/lynk/{ref}/dismiss")
+def admin_lynk_dismiss(ref: str, _: User = Depends(admin_user)):
+    lynk.dismiss(ref)
+    return {"ok": True}
 
 
 @app.get("/api/admin/orders/{order_id}/proof")

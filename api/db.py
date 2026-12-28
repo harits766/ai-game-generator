@@ -66,6 +66,20 @@ class Proof(Base):
     note: Mapped[str] = mapped_column(String(200), default="")          # alasan kalau ditolak
 
 
+class LynkPayment(Base):
+    """Uang masuk dari webhook Lynk.id. ref_id unik, jadi webhook yang dikirim ulang ga ngasih premium dua kali."""
+    __tablename__ = "lynk_payments"
+    ref_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    order_id: Mapped[str] = mapped_column(String(50), default="")       # bukan ForeignKey: isinya dari link pembeli
+    amount: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    email: Mapped[str] = mapped_column(String(320), default="")         # email & nama cuma diisi selama belum cocok
+    name: Mapped[str] = mapped_column(String(200), default="")
+    status: Mapped[str] = mapped_column(String(20), index=True)         # matched | unmatched | dismissed
+    note: Mapped[str] = mapped_column(String(200), default="")
+    created_at: Mapped[int] = mapped_column(BigInteger, default=now)
+
+
 class Asset(Base):
     """Gambar yang dipasang admin. Sekarang cuma "qris"."""
     __tablename__ = "assets"

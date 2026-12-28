@@ -10,6 +10,7 @@ import secrets
 from fastapi import HTTPException, UploadFile
 from sqlalchemy import delete, func, or_, select
 
+from . import lynk
 from .db import Asset, Grant, Order, Proof, Session, User, now
 from .entitlements import grant_product
 from .plans import DAY, Product
@@ -20,6 +21,7 @@ PAY_WINDOW = 7 * DAY             # selama ini nominalnya ga dipakai pesanan lain
 KEEP_PROOF = 90 * DAY
 MAX_IMAGE = 2 * 1024 * 1024
 OPEN = ("pending", "review")
+ADMIN_METHODS = (METHOD, lynk.METHOD)      # yang bisa diaktifin dan direfund dari halaman admin
 
 
 def read_image(file: UploadFile) -> tuple[bytes, str]:
@@ -87,9 +89,9 @@ def submit_proof(user_id: str, order_id: str, data: bytes, mime: str) -> None:
 
 
 # ------------------------------------------------------------------ admin
-def _lock(s, order_id: str) -> Order:
-    """Kunci user dulu baru order, urutannya sama dengan jalur Midtrans."""
-    owner = s.scalar(select(Order.user_id).where(Order.id == order_id, Order.payment_type == METHOD))
+def _lock(s, order_id: str, methods=(METHOD,)) -> Order:
+    """Kunci user dulu baru order, urutannya sama dengan jalur bayar lain."""
+    owner = s.scalar(select(Order.user_id).where(Order.id == order_id, Order.payment_type.in_(methods)))
     if owner is None:
         raise HTTPException(404, "Order ga ketemu.")
     s.execute(select(User.id).where(User.id == owner).with_for_update())
@@ -97,8 +99,9 @@ def _lock(s, order_id: str) -> Order:
 
 
 def approve(order_id: str) -> None:
+    """Pesanan Lynk.id juga bisa, buat jaga-jaga kalau webhook-nya ga nyampe."""
     with Session.begin() as s:
-        order = _lock(s, order_id)
+        order = _lock(s, order_id, ADMIN_METHODS)
         if order.status not in (*OPEN, "failed"):
             raise HTTPException(409, "Pesanan ini udah diproses.")
         order.status, order.paid_at = "paid", now()
@@ -119,7 +122,7 @@ def reject(order_id: str, note: str) -> None:
 def refund(order_id: str) -> None:
     """Catat refund dan cabut paketnya. Uangnya ditransfer balik sendiri sama admin."""
     with Session.begin() as s:
-        order = _lock(s, order_id)
+        order = _lock(s, order_id, ADMIN_METHODS)
         if order.status != "paid":
             raise HTTPException(409, "Cuma pesanan lunas yang bisa direfund.")
         order.status = "refunded"
@@ -134,10 +137,10 @@ def admin_orders() -> list[dict]:
         rows = s.execute(
             select(Order, User.name, User.email, Proof.uploaded_at)
             .join(User, User.id == Order.user_id).outerjoin(Proof, Proof.order_id == Order.id)
-            .where(Order.payment_type == METHOD)
+            .where(Order.payment_type.in_(ADMIN_METHODS))
             .order_by((Order.status != "review"), Order.created_at.desc()).limit(100)).all()
     return [{"id": o.id, "product": o.product, "amount": o.amount, "status": o.status, "created_at": o.created_at,
-             "name": name, "email": email, "proof_at": proof_at} for o, name, email, proof_at in rows]
+             "name": name, "email": email, "proof_at": proof_at, "lynk": o.payment_type == lynk.METHOD} for o, name, email, proof_at in rows]
 
 
 def in_review(s, user_id: str) -> bool:

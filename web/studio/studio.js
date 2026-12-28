@@ -18,7 +18,8 @@ const PROVIDERS = {
 
 let A, auth;                 // modul Firebase Auth + instance-nya
 let plans, options, me = null, room = null;
-let payId = '';              // pesanan QRIS yang lagi dibuka
+let payId = '';              // pesanan Lynk.id atau QRIS yang lagi dibuka
+let payUntil = 0;            // sampai kapan halaman ini ngecek pembayaran sendiri
 let admin = null;            // { orders, proofs, monitor } waktu halaman admin (#admin) kebuka
 const form = { players: 12, duration_min: 20, event_type: 'kantor', topic: '', text: '', game_id: '' };
 let file = null;
@@ -218,13 +219,25 @@ function editorHtml() {
 }
 
 const ordersHtml = () => `
-  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}${o.qris && (o.status === 'pending' || (o.status === 'failed' && o.note)) ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">${o.status === 'pending' ? 'Bayar' : 'Kirim bukti lagi'}</button>` : ''}${o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
+  ${me.orders.length ? `<div class="card"><h2>Pembelian</h2><table class="orders">${me.orders.map((o) => `<tr><td>${esc(o.name)}<br><small>${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}${o.note ? `<br><small>${esc(o.note)}</small>` : ''}${o.qris && (o.status === 'pending' || (o.status === 'failed' && o.note)) ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">${o.status === 'pending' ? 'Bayar' : 'Kirim bukti lagi'}</button>` : ''}${o.lynk && o.status === 'pending' ? `<br><button class="btn sm" data-act="pay" data-arg="${esc(o.id)}">Bayar</button>` : o.pay_url ? `<br><a href="${esc(o.pay_url)}">Bayar</a> <button class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button>` : ''}</td></tr>`).join('')}</table></div>` : ''}
   <p class="center"><button class="btn sm" data-act="deleteMe">Hapus akun</button></p>`;
+
+// Bayar di Lynk.id kebuka di tab baru; halaman ini nungguin kabar lunasnya dari server.
+const lynkHtml = (o) => `<div class="card center" id="pay">
+    <h2>Bayar ${esc(o.name)}</h2>
+    <div class="price">${rupiah(o.amount)}</div>
+    <p>Bayarnya di Lynk.id, bisa pakai QRIS, e-wallet, atau transfer bank. Lynk.id bisa nambahin biaya metode bayar, totalnya kelihatan sebelum lu bayar.</p>
+    <a class="btn gold xl" href="${esc(o.pay_url)}" target="_blank" rel="noopener">Buka halaman bayar</a>
+    <p class="muted">Habis bayar, balik ke sini. Paketnya masuk sendiri begitu pembayarannya kebaca.</p>
+    <p class="muted">Udah bayar tapi belum masuk? <a href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('Halo, mau tanya soal pesanan ' + o.id)}" target="_blank" rel="noopener">Chat WhatsApp</a>.</p>
+    <div class="row"><button type="button" class="btn sm" data-act="sync" data-arg="${esc(o.id)}">Cek status</button><button type="button" class="btn sm" data-act="closePay">Nanti aja</button></div>
+  </div>`;
 
 // Bayar QRIS manual: nominalnya unik per pesanan, itu yang dipakai admin buat nyocokin uang masuk.
 function payHtml() {
   const o = me.orders.find((x) => x.id === payId);
   if (!o) return '';
+  if (o.lynk) return o.status === 'pending' ? lynkHtml(o) : '';
   return `<form class="card center" id="pay" data-form="proof">
     <h2>Bayar ${esc(o.name)}</h2>
     <img class="qris" src="${API_URL}/api/qris?v=${plans.qris_version}" alt="QRIS buat pembayaran">
@@ -257,11 +270,21 @@ function adminHtml() {
     </div>`).join('') || '<p>Ga ada yang nunggu.</p>'}
     <div class="row"><button type="button" class="btn" data-act="reloadAdmin">Muat ulang</button></div>
   </div>
+  ${admin.unmatched.length ? `<div class="card"><h2>Uang masuk tanpa pesanan (${admin.unmatched.length})</h2>
+    <p class="muted">Uangnya masuk di Lynk.id tapi ga cocok sama pesanan mana pun. Isi email login pembelinya di studio, paketnya langsung masuk ke akun itu.</p>
+    ${admin.unmatched.map((p) => `<form class="check" data-form="assign">
+      <div><div class="price">${rupiah(p.amount)}</div><p>${esc(p.title)}<br>${esc(p.name)} <small>${esc(p.email)}</small><br><small>${tanggal(p.created_at)}. ${esc(p.note)}</small></p></div>
+      <div><input type="hidden" name="ref" value="${esc(p.ref)}">
+        <label for="as-${esc(p.ref)}">Email akun studio</label><input id="as-${esc(p.ref)}" name="email" type="email" value="${esc(p.email)}" required>
+        <label for="ap-${esc(p.ref)}">Paket</label><select id="ap-${esc(p.ref)}" name="product">${plans.products.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select>
+        <div class="row"><button class="btn sm gold">Kasih paketnya</button>${btn('dismiss', p.ref, 'Tandain beres')}</div></div>
+    </form>`).join('')}</div>` : ''}
   <form class="card" data-form="qris"><h2>QRIS toko</h2>
     ${plans.qris_version ? `<img class="qris" src="${API_URL}/api/qris?v=${plans.qris_version}" alt="QRIS yang kepasang">` : '<p>Belum dipasang, jadi pembayaran QRIS masih tutup.</p>'}
+    ${plans.payments === 'lynk' ? '<p class="muted">Pesanan baru dibayar lewat Lynk.id. QRIS ini cuma buat pesanan lama yang belum lunas, copot kalau udah ga ada.</p>' : ''}
     <label for="f-qris">${plans.qris_version ? 'Ganti gambar QRIS' : 'Gambar QRIS'}</label><input id="f-qris" name="qris" type="file" accept="image/*" required>
     <button class="btn primary xl">Simpan QRIS</button>
-    ${plans.qris_version ? `<div class="row">${btn('removeQris', '', 'Copot QRIS dan tutup pembayaran')}</div>` : ''}
+    ${plans.qris_version ? `<div class="row">${btn('removeQris', '', 'Copot QRIS')}</div>` : ''}
   </form>
   ${rest.length ? `<div class="card"><h2>Pesanan lain</h2><table class="orders">${rest.map((o) => `<tr><td>${esc(o.name || 'Akun dihapus')}<br><small>${esc(o.email)}</small><br><small>${esc(product(o))}, ${tanggal(o.created_at)}</small></td><td>${rupiah(o.amount)}</td><td>${STATUS[o.status]}<br>${o.status === 'paid' ? btn('refund', o.id, 'Refund') : o.status === 'refunded' ? '' : btn('approve', o.id, 'Aktifkan')}</td></tr>`).join('')}</table></div>` : ''}
   ${monitorHtml(admin.monitor)}`;
@@ -269,12 +292,12 @@ function adminHtml() {
 
 async function loadAdmin() {
   Object.values(admin?.proofs || {}).forEach((u) => URL.revokeObjectURL(u));
-  const [{ orders }, monitor] = await Promise.all([api('/admin/orders'), loadMonitor(api)]);
+  const [{ orders, unmatched = [] }, monitor] = await Promise.all([api('/admin/orders'), loadMonitor(api)]);
   const proofs = {};
   await Promise.all(orders.filter((o) => o.status === 'review').map(async (o) => {
     try { proofs[o.id] = URL.createObjectURL(await api(`/admin/orders/${o.id}/proof`, { blob: true })); } catch (e) { console.error(e); }
   }));
-  admin = { orders, proofs, monitor };
+  admin = { orders, unmatched, proofs, monitor };
 }
 const syncView = async () => { if (me?.admin && location.hash === '#admin') await loadAdmin(); else admin = null; };
 
@@ -340,6 +363,11 @@ const forms = {
     await api('/admin/qris', { method: 'POST', body: await shrink(d.qris) });
     plans = await api('/plans');
     notice('QRIS kepasang. Coba scan sekali pakai HP buat mastiin kebaca.');
+  },
+  async assign({ ref, email, product }) {
+    await api(`/admin/lynk/${encodeURIComponent(ref)}/assign`, { method: 'POST', json: { email, product } });
+    await loadAdmin();
+    notice('Paketnya udah masuk ke akun ' + email + '.');
   },
   async consent() { await api('/me/consent', { method: 'POST' }); await refresh(); },
   async room() {
@@ -432,18 +460,18 @@ const acts = {
   },
   async buy(product) {
     const { order_id, pay_url } = await api('/checkout', { method: 'POST', json: { product } });
-    if (pay_url) { location.href = pay_url; return; }
+    if (pay_url && plans.payments !== 'lynk') { location.href = pay_url; return; }
     await refresh();
     acts.pay(order_id);
   },
-  pay(id) { payId = id; setTimeout(() => $('pay')?.scrollIntoView({ behavior: 'smooth' }), 0); },
+  pay(id) { payId = id; payUntil = Date.now() + 20 * 60e3; setTimeout(() => $('pay')?.scrollIntoView({ behavior: 'smooth' }), 0); },
   closePay() { payId = ''; },
   async copyAmount(n) { await navigator.clipboard.writeText(n); notice('Nominal disalin.'); },
   reloadAdmin: loadAdmin,
   toMonitor: () => toView('pantau'),
   async approve(id) {
     const o = admin.orders.find((x) => x.id === id);
-    if (!confirm(`Uang ${rupiah(o.amount)} dari ${o.name} udah masuk di aplikasi merchant lu?`)) return;
+    if (!confirm(`Uang ${rupiah(o.amount)} dari ${o.name} udah masuk di ${o.lynk ? 'Lynk.id' : 'aplikasi merchant'} lu?`)) return;
     await api(`/admin/orders/${id}/approve`, { method: 'POST' });
     await loadAdmin();
   },
@@ -456,6 +484,11 @@ const acts = {
   async refund(id) {
     if (!confirm('Paketnya langsung dicabut. Uangnya tetap harus lu transfer balik sendiri. Lanjut?')) return;
     await api(`/admin/orders/${id}/refund`, { method: 'POST' });
+    await loadAdmin();
+  },
+  async dismiss(ref) {
+    if (!confirm('Tandain beres tanpa ngasih paket? Pakai ini kalau uangnya udah lu balikin.')) return;
+    await api(`/admin/lynk/${encodeURIComponent(ref)}/dismiss`, { method: 'POST' });
     await loadAdmin();
   },
   async removeQris() {
@@ -477,6 +510,18 @@ async function checkOrder(id) {
   const { status } = await api(`/orders/${encodeURIComponent(id)}/sync`, { method: 'POST' });
   await refresh();
   notice({ paid: 'Pembayaran masuk, makasih! Paket lu udah siap.', pending: 'Pembayaran belum masuk. Kalau baru bayar, tunggu sebentar terus klik Cek status.' }[status] || 'Pembayaran ini dibatalkan atau kedaluwarsa.', status === 'failed');
+}
+
+// Selama kartu bayar Lynk.id kebuka, cek sendiri tiap 5 detik. Ada batasnya, biar server gratisnya tetap bisa tidur.
+async function watchPayment() {
+  const id = payId;
+  if (!busy && !document.hidden && Date.now() < payUntil && me?.orders.some((o) => o.id === id && o.lynk && o.status === 'pending')) {
+    try {
+      const { status } = await api(`/orders/${encodeURIComponent(id)}/sync`, { method: 'POST' });
+      if (status !== 'pending' && payId === id) await run(() => { payId = ''; return checkOrder(id); });
+    } catch (e) { console.error(e); }
+  }
+  setTimeout(watchPayment, 5000);
 }
 
 // Satu pintu buat semua aksi: kunci tombol, tampilkan error, render ulang.
@@ -543,3 +588,4 @@ async function boot() {
   });
 }
 boot();
+watchPayment();
