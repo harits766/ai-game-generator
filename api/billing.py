@@ -1,6 +1,6 @@
 """Pilih jalur bayar, dan jalur Midtrans Snap: bikin transaksi, terima notifikasi, cocokin status.
 
-Premium cuma dikasih setelah status dicek langsung ke server Midtrans. Isi notifikasi dan halaman
+Di jalur Midtrans, premium cuma dikasih setelah status dicek langsung ke server Midtrans. Isi notifikasi dan halaman
 "pembayaran sukses" di browser cuma jadi tanda buat ngecek, bukan bukti bayar.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import requests
 from fastapi import HTTPException
 from sqlalchemy import func, select
 
-from . import qris, settings
+from . import lynk, qris, settings
 from .db import Grant, Order, Session, User, now
 from .entitlements import grant_product
 from .plans import HOUR, PRODUCTS
@@ -35,12 +35,14 @@ def _call(method: str, url: str, **kw) -> dict:
 
 
 def method() -> str:
-    """Jalur bayar yang lagi dibuka: midtrans, qris, atau kosong.
+    """Jalur bayar yang lagi dibuka: midtrans, lynk, qris, atau kosong.
 
-    QRIS manual kalah sama Midtrans produksi, tapi menang lawan Sandbox (Sandbox bukan uang beneran).
+    Yang otomatis duluan. Midtrans Sandbox paling belakang karena bukan uang beneran.
     """
     if settings.MIDTRANS_SERVER_KEY and settings.MIDTRANS_PRODUCTION:
         return "midtrans"
+    if lynk.ready():
+        return "lynk"
     if qris.image_version():
         return "qris"
     return "midtrans" if settings.MIDTRANS_SERVER_KEY else ""
@@ -55,6 +57,8 @@ def checkout(user: User, product_id: str) -> Order:
         raise HTTPException(404, "Paket ga ketemu.")
     if via == "qris":
         return qris.checkout(user, p)
+    if via == "lynk":
+        return lynk.checkout(user, p)
     with Session.begin() as s:
         recent = s.scalar(select(func.count()).select_from(Order).where(
             Order.user_id == user.id, Order.status == "pending", Order.created_at > now() - HOUR))
@@ -90,7 +94,7 @@ def sync_order(order_id: str) -> str:
     """Tanya status terbaru ke Midtrans lalu terapkan. Aman dipanggil berkali-kali. Return status order."""
     with Session() as s:
         order = s.get(Order, order_id)
-    if order is not None and order.payment_type == qris.METHOD:      # yang ini cuma admin yang nentuin
+    if order is not None and order.payment_type in (qris.METHOD, lynk.METHOD):   # ditentuin admin atau webhook Lynk.id
         return order.status
     try:
         st = _call("GET", f"{_host('api')}/v2/{order_id}/status")

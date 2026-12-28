@@ -14,6 +14,10 @@ ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").sp
 CHAT_DAILY_TOTAL = int(os.environ.get("CHAT_DAILY_TOTAL", "100"))
 MIDTRANS_SERVER_KEY = os.environ.get("MIDTRANS_SERVER_KEY", "")
 MIDTRANS_PRODUCTION = os.environ.get("MIDTRANS_PRODUCTION", "0") == "1"
+# Lynk.id: Merchant Key dari Settings > Integrations > Webhook, dan link produk buat tiap paket di api/plans.py.
+LYNK_MERCHANT_KEY = os.environ.get("LYNK_MERCHANT_KEY", "").strip()
+LYNK_URLS = {"ticket": os.environ.get("LYNK_URL_TICKET", "").strip(),
+             "monthly": os.environ.get("LYNK_URL_MONTHLY", "").strip()}
 
 
 def database_url() -> str:

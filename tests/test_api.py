@@ -1,8 +1,10 @@
 """Tes API produk berbayar: login, kuota, paket, dan alur bayar Midtrans (Midtrans-nya dipalsukan)."""
 import hashlib
+import hmac
 import json
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import parse_qsl, urlsplit
 
 import jwt
 import pytest
@@ -12,7 +14,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
 
-from api import auth, billing, chat, db, entitlements, feedback, main, settings
+from api import auth, billing, chat, db, entitlements, feedback, lynk, main, settings
 from core import agent, library, llm
 from core.catalog import get_game
 
@@ -390,6 +392,127 @@ def test_qris_delete_account(shop):
     assert shop.delete("/api/me", headers=h()).status_code == 200
     with db.Session() as s:
         assert s.get(db.Proof, oid) is None and s.get(db.Order, oid) is not None
+
+
+# ------------------------------------------------------------------ Lynk.id
+@pytest.fixture
+def lynk_shop(shop, monkeypatch):
+    monkeypatch.setattr(settings, "LYNK_MERCHANT_KEY", "kunci-toko")
+    monkeypatch.setattr(settings, "LYNK_URLS", {"ticket": "https://lynk.id/toko/abc?x=1&utm_source=lama", "monthly": "https://lynk.id/toko/def"})
+    return shop
+
+
+def order_lynk(c, product="ticket", uid="host1"):
+    c.post("/api/me/consent", headers=h(uid))
+    r = c.post("/api/checkout", headers=h(uid), json={"product": product}).json()
+    q = dict(parse_qsl(urlsplit(r["pay_url"]).query))
+    assert q["utm_content"] == r["order_id"] and q["utm_source"] == "sigmagenk"
+    return r["order_id"]
+
+
+def lynk_event(oid, price=39_000, ref="ref1", fee=0, **data):
+    utm = {"utm_source": "sigmagenk", "utm_content": oid} if oid else None
+    return {"event": "payment.received", "data": {
+        "message_action": "SUCCESS", "message_code": "0", "message_id": "API_1", "message_title": "", **data,
+        "message_data": {"refId": ref, "customer": {"email": "Beda@contoh.id", "name": "Siti"},
+                         "items": [{"title": "Tiket", "price": price, "qty": 1, "utm_params": utm}],
+                         "totals": {"grandTotal": price, "customerPay": price + fee, "convenienceFee": fee, "totalPrice": price}}}}
+
+
+def send_lynk(c, event, key="kunci-toko", ts=None, body=None):
+    raw = json.dumps(event, indent=1).encode()
+    ts = str(int(time.time()) if ts is None else ts)
+    sig = hmac.new(key.encode(), ts.encode() + b"\n" + raw, hashlib.sha256).hexdigest()
+    return c.post("/api/webhooks/lynk", content=body or raw, headers={"X-Lynk-Timestamp": ts, "X-Lynk-Signature-V2": sig})
+
+
+def test_lynk_signature_matches_official_vector(monkeypatch):
+    """Contoh resmi dari api.lynk.id/docs, bagian Verify webhooks."""
+    raw = (b'{"event": "payment.received", "data": {"message_id": "API_CALL_1795400000000000_1234567", "message_data": '
+           b'{"refId": "0481f96ff032bb60b704c9f140f93c91", "totals": {"grandTotal": 59000}}}}')
+    monkeypatch.setattr(settings, "LYNK_MERCHANT_KEY", "lynk-test-merchant-key")
+    monkeypatch.setattr(lynk, "now", lambda: 1795400001)
+    sig = "89bd033c4cb5f854981e321a91eca5cb19bc100de09df73358dc6d1b0c9f8f0a"
+    assert lynk.valid_signature(raw, "1795400000", sig)
+    assert not lynk.valid_signature(raw + b" ", "1795400000", sig)
+    monkeypatch.setattr(lynk, "now", lambda: 1795400301)
+    assert not lynk.valid_signature(raw, "1795400000", sig)
+
+
+def test_lynk_replaces_qris_only_when_complete(lynk_shop, monkeypatch):
+    assert lynk_shop.get("/api/plans").json()["payments"] == "lynk"
+    monkeypatch.setattr(settings, "LYNK_URLS", {"ticket": "https://lynk.id/toko/abc", "monthly": ""})
+    assert lynk_shop.get("/api/plans").json()["payments"] == "qris"
+
+
+def test_lynk_pays_and_grants_once(lynk_shop):
+    oid = order_lynk(lynk_shop)
+    assert order_lynk(lynk_shop) == oid                                    # klik beli lagi = pesanan yang sama
+    assert lynk_shop.post(f"/api/orders/{oid}/sync", headers=h()).json()["status"] == "pending"
+    with ThreadPoolExecutor(4) as ex:
+        got = sorted(r.json()["status"] for r in ex.map(lambda _: send_lynk(lynk_shop, lynk_event(oid, fee=4400)), range(4)))
+    assert got == ["duplicate", "duplicate", "duplicate", "matched"]
+    assert len(me(lynk_shop)["tickets"]) == 1
+    assert lynk_shop.post(f"/api/orders/{oid}/sync", headers=h()).json()["status"] == "paid"
+    with db.Session() as s:
+        assert s.get(db.LynkPayment, "ref1").email == ""                   # data pembeli ga disimpan kalau cocok
+    assert admin(lynk_shop, oid, "refund").status_code == 200 and me(lynk_shop)["tickets"] == []
+
+
+def test_lynk_rejects_forged_old_or_test_events(lynk_shop, monkeypatch):
+    oid = order_lynk(lynk_shop)
+    ev = lynk_event(oid)
+    assert send_lynk(lynk_shop, ev, key="salah").status_code == 403
+    assert send_lynk(lynk_shop, ev, ts=int(time.time()) - 400).status_code == 403
+    assert send_lynk(lynk_shop, ev, body=json.dumps(lynk_event(oid, ref="x")).encode()).status_code == 403
+    assert lynk_shop.post("/api/webhooks/lynk", json=ev).status_code == 403
+    assert send_lynk(lynk_shop, lynk_event(oid, message_title="TEST Webhook POST")).json()["status"] == "ignored"
+    assert send_lynk(lynk_shop, {**ev, "event": "payment.expired"}).json()["status"] == "ignored"
+    assert send_lynk(lynk_shop, {"event": "payment.received", "data": []}).json()["status"] == "ignored"
+    monkeypatch.setattr(settings, "LYNK_MERCHANT_KEY", "")
+    assert send_lynk(lynk_shop, ev, key="").status_code == 403
+    assert me(lynk_shop)["tickets"] == []
+
+
+def test_lynk_odd_payments_wait_for_admin(lynk_shop):
+    month = order_lynk(lynk_shop, "monthly")
+    # bayar tiket murah tapi nempelin nomor pesanan paket mahal; biaya metode bayar ga boleh nutupin kurangnya
+    assert send_lynk(lynk_shop, lynk_event(month, 39_000, "murah", fee=60_000)).json()["status"] == "unmatched"
+    assert send_lynk(lynk_shop, lynk_event("", 39_000, "polos")).json()["status"] == "unmatched"
+    assert send_lynk(lynk_shop, lynk_event("SGL-" + "0" * 20, 39_000, "ngarang")).json()["status"] == "unmatched"
+    assert me(lynk_shop)["plan"]["id"] == "free"
+    act = lambda ref, what, hd=None, **j: lynk_shop.post(f"/api/admin/lynk/{ref}/{what}", headers=hd or admin_h(), json=j).status_code
+    assert act("polos", "assign", h(), email="host1@contoh.id", product="ticket") == 403
+    assert act("polos", "assign", email="gaada@contoh.id", product="ticket") == 404
+    assert act("polos", "assign", email="", product="ticket") == 404
+    rows = lynk_shop.get("/api/admin/orders", headers=admin_h()).json()["unmatched"]
+    assert {r["ref"] for r in rows} == {"murah", "polos", "ngarang"} and rows[0]["email"] == "Beda@contoh.id"
+    assert act("polos", "assign", email="Host1@contoh.id", product="ticket") == 200
+    assert act("polos", "assign", email="host1@contoh.id", product="ticket") == 409
+    assert act("murah", "dismiss") == 200 and act("ngarang", "dismiss") == 200
+    assert lynk_shop.get("/api/admin/orders", headers=admin_h()).json()["unmatched"] == []
+    assert len(me(lynk_shop)["tickets"]) == 1
+
+
+def test_lynk_paid_twice_is_flagged(lynk_shop):
+    oid = order_lynk(lynk_shop, "monthly")
+    assert send_lynk(lynk_shop, lynk_event(oid, 99_000, "a")).json()["status"] == "matched"
+    assert send_lynk(lynk_shop, lynk_event(oid, 99_000, "b")).json()["status"] == "unmatched"
+    assert me(lynk_shop)["plan"]["id"] == "monthly"
+
+
+def test_old_qris_orders_survive_the_switch(shop, monkeypatch):
+    oid = order_qris(shop)
+    monkeypatch.setattr(settings, "LYNK_MERCHANT_KEY", "k")
+    monkeypatch.setattr(settings, "LYNK_URLS", {"ticket": "https://lynk.id/a", "monthly": "https://lynk.id/b"})
+    assert shop.get("/api/qris").status_code == 200 and proof(shop, oid).status_code == 200
+    assert admin(shop, oid, "approve").status_code == 200 and len(me(shop)["tickets"]) == 1
+
+
+def test_admin_can_activate_lynk_order_if_webhook_lost(lynk_shop):
+    oid = order_lynk(lynk_shop)
+    assert admin(lynk_shop, oid, "reject", json={}).status_code == 404
+    assert admin(lynk_shop, oid, "approve").status_code == 200 and len(me(lynk_shop)["tickets"]) == 1
 
 
 # ------------------------------------------------------------------ data komersial

@@ -9,7 +9,7 @@ Studio berbayar baru kebuka setelah langkah 4.
 | API | Railway Free, dari `Dockerfile` | Rp0 tanpa kartu (jatah $5/bulan, tidur setelah 5-10 menit sepi; jatah habis = mati sampai bulan depan) |
 | Database akun & pembayaran | Neon Postgres | Rp0 |
 | Login + room realtime | Firebase Spark | Rp0 (maks 100 HP/laptop nyambung barengan, total semua room) |
-| Pembayaran | QRIS manual dulu, Midtrans Snap kalau udah punya NPWP | Potongan per transaksi |
+| Pembayaran | Lynk.id (otomatis). Cadangan: QRIS manual, Midtrans Snap | Lynk.id gratis: 5% per transaksi, tarik dana Rp5.000 (min Rp100.000) |
 
 ## 1. Login Google
 Firebase Console, project `ai-game-arena-capstone`, menu Authentication:
@@ -35,6 +35,7 @@ Railway: **Add > GitHub Repository** > repo ini, lalu di service-nya:
 - `GEMINI_API_KEY`: dari Google AI Studio
 - `MIDTRANS_SERVER_KEY`: Server Key **Sandbox** dulu. Kalau belum ada, tombol beli jadi "segera dibuka".
 - `MIDTRANS_PRODUCTION`: `0`
+- `LYNK_MERCHANT_KEY`, `LYNK_URL_TICKET`, `LYNK_URL_MONTHLY`: dari langkah 7
 - `ADMIN_EMAILS`: akun Google yang boleh buka halaman admin, pisah pakai koma
 - `WEB_URL`: `https://sigmagenk.web.app`
 - `ALLOWED_ORIGINS` (opsional, bawaannya sama dengan `WEB_URL`): dipisah koma kalau ada lebih dari satu alamat
@@ -61,8 +62,8 @@ kepasang, tombol beli langsung kebuka dan itu **uang beneran**, jadi beresin dul
 Tiap pesanan nominalnya beda (harga dikurangi 1-499 rupiah). Cocokin angka itu sama uang masuk di aplikasi merchant,
 baru klik **Aktifkan**. Refund: klik **Refund** buat nyabut paketnya, uangnya transfer balik sendiri.
 
-Yang dipakai kalau dua-duanya keisi: Midtrans Production, lalu QRIS, lalu Midtrans Sandbox.
-Jadi buat tes Sandbox, copot dulu QRIS-nya.
+Yang dipakai kalau keisi lebih dari satu: Midtrans Production, Lynk.id, QRIS, lalu Midtrans Sandbox.
+Jadi buat tes Sandbox, kosongin dulu yang lain.
 
 ## 6. Midtrans
 Dashboard > Settings > Payment > Notification URL: `https://ai-game-generator-production.up.railway.app/api/webhooks/midtrans`
@@ -76,9 +77,23 @@ Sebelum terima uang beneran:
 - Pastiin secret `STUDIO_OPEN` ga diisi di Streamlit Cloud. Kalau diisi `1`, studio lama kebuka lagi dan semua fiturnya gratis tanpa login.
 - Baca lagi `web/syarat.html`, itu janji lu ke pembeli (terutama bagian refund).
 
+## 7. Lynk.id
+1. Bikin dua produk digital di Lynk.id, harganya **sama persis** dengan `api/plans.py`: Tiket Acara (24 jam) Rp39.000 dan
+   Premium 30 hari Rp99.000. Isi produknya link balik ke `https://sigmagenk.web.app/studio/`. Jangan pasang batas beli
+   sekali per orang.
+2. **Settings > Integrations > Webhook**: isi `https://ai-game-generator-production.up.railway.app/api/webhooks/lynk`,
+   klik **Save URL**, terus salin **Merchant Key** yang muncul.
+3. Railway > Variables: isi `LYNK_MERCHANT_KEY`, `LYNK_URL_TICKET`, dan `LYNK_URL_MONTHLY` (link halaman tiap produk).
+   Begitu tiga-tiganya keisi, tombol beli pindah ke Lynk.id. Ngosongin salah satunya balikin ke QRIS manual.
+4. Klik **Test URL** di Lynk.id, hasilnya harus 200. Terus beli satu tiket beneran dan pastiin tiketnya muncul di studio.
+
+Lynk.id ga ngirim ulang webhook yang gagal. Kalau ada pembeli yang udah bayar tapi paketnya belum masuk, buka
+**Webhook History** di Lynk.id dan klik **Resend**. Uang masuk yang ga cocok sama pesanan muncul di halaman **Admin**.
+Ganti harga berarti ganti di dua tempat: `api/plans.py` dan produk Lynk.id.
+
 ## Aturan main
 - Harga dan kuota cuma diatur di `api/plans.py`.
-- Premium dikasih setelah API ngecek status langsung ke Midtrans, atau setelah admin klik Aktifkan (QRIS). Satu order cuma bisa ngasih premium sekali.
+- Premium dikasih setelah API ngecek status langsung ke Midtrans, setelah webhook Lynk.id yang tanda tangan dan nominalnya cocok, atau setelah admin klik Aktifkan. Satu order cuma bisa ngasih premium sekali.
 - Kuota ga kepotong kalau AI gagal dan room pakai konten cadangan.
 - `COMMERCIAL_MODE=1` (default di Docker): ranking game cuma pakai pageviews Wikipedia. Data BoardGameGeek ga boleh
   dipakai komersial, jadi model daya tarik ga ikut.
